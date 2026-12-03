@@ -82,16 +82,27 @@ export function DevicesView({ deviceId, onConsole }: { deviceId: string; onConso
         <Heading title={device.id}>
           <span className="font-mono text-xs">{meta.join(" · ")}</span>
         </Heading>
-        <Segmented
-          label="Device view"
-          value={tab}
-          onChange={setTab}
-          options={[
-            { id: "state", label: "State Store" },
-            { id: "tasks", label: `Tasks (${tasks.length})` },
-            { id: "jsonl", label: "JSONL Raw" },
-          ]}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <button className={ghostButton} onClick={() => onConsole(verbs.deviceAction("drift", device.id))}>
+            Check Drift
+          </button>
+          <button className={ghostButton} onClick={() => onConsole(verbs.deviceAction("restore", device.id))}>
+            Dry-Run Restore
+          </button>
+          <button className={ghostButton} onClick={() => onConsole(verbs.deviceAction("capture", device.id))}>
+            Dry-Run Capture
+          </button>
+          <Segmented
+            label="Device view"
+            value={tab}
+            onChange={setTab}
+            options={[
+              { id: "state", label: "State Store" },
+              { id: "tasks", label: `Tasks (${tasks.length})` },
+              { id: "jsonl", label: "JSONL Raw" },
+            ]}
+          />
+        </div>
       </div>
 
       {tab === "tasks" ? <Tasks detail={data} onConsole={onConsole} /> : null}

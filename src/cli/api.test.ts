@@ -32,6 +32,9 @@ const writes: string[][] = [
   client.mail.ack("inbox", "x"),
   client.mail.put("desktop", "slug", "note", "body"),
   client.mail.show("inbox", "x"),
+  client.deviceAction("drift", "desktop"),
+  client.deviceAction("restore", "desktop"),
+  client.deviceAction("capture", "desktop"),
 ]
 
 describe("web client parity", () => {

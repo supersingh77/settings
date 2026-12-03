@@ -7,10 +7,12 @@ import { Card, Heading, Pre, Segmented, Th, primaryButton } from "./ui"
 const presets: { label: string; argv: string[] }[] = [
   { label: "describe --json", argv: ["describe", "--json"] },
   { label: "check", argv: ["check"] },
+  { label: "drift", argv: ["drift"] },
   { label: "inbox list", argv: ["inbox", "list"] },
   { label: "outbox list", argv: ["outbox", "list"] },
   { label: "update --dry-run", argv: ["update", "--dry-run"] },
   { label: "cleanup --dry-run", argv: ["cleanup", "--dry-run"] },
+  { label: "dsh --dry-run", argv: ["dsh", "--dry-run"] },
 ]
 
 export function tokenize(line: string): string[] {
@@ -108,7 +110,7 @@ export function ConsoleView({ describe, initial }: { describe: Describe; initial
       ) : null}
 
       <Card className="overflow-hidden">
-        <div className="px-4 py-3 border-b border-[#232834] text-sm font-semibold text-[#F1F5F9]">Verb Reference</div>
+        <div className="px-4 py-3 border-b border-[#232834] text-sm font-semibold text-[#F1F5F9]">Command Controls & Bindings</div>
         <table className="w-full text-left">
           <thead className="border-b border-[#232834]">
             <tr>
