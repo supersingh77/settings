@@ -61,6 +61,15 @@ test("usage errors exit 2 and --json reports them as one document", async () => 
   expect(JSON.parse(out[0] ?? "").code).toBe(2)
 })
 
+test("media mix dry-run accepts repeated track gains and previews the command", async () => {
+  expect(await exec(dir, "media", "mix", "clip.mkv", "--track", "0=-5", "--track", "1=2", "--offset", "1=-62", "--drift", "1=5", "--dry-run")).toBe(0)
+  expect(out[0]).toContain("[0:a:0]volume=-5dB")
+  expect(out[0]).toContain("[0:a:1]atempo=1.000005,atrim=start=0.062000")
+  expect(out[0]).toContain("volume=2dB")
+  expect(out[0]).toContain("-c:v copy")
+  expect(out[0]).toContain("clip_mixed.mp4")
+})
+
 test("a host that matches no device is a precondition failure", async () => {
   await rm(join(dir, "data/devices/toybox/device.json"))
   expect(await exec(dir, "drift")).toBe(3)

@@ -10,7 +10,7 @@ import {
   volumedetectCommand,
   type LevelRow,
 } from "./audio"
-import { concatText, denoiseAudio, extractAudio, joinPair, remuxAudio } from "./media"
+import { concatText, denoiseAudio, extractAudio, joinPair, mixAudio, parseMixTracks, remuxAudio } from "./media"
 
 const DEVICES = [
   '[in#0 @ 000001] "Owl Lite Camera" (none)',
@@ -61,6 +61,31 @@ test("denoise copies video and runs the local noise filter", () => {
   expect(command.output).toBe("a/b_denoised.mp4")
   expect(command.argv).toContain("afftdn")
   expect(command.argv).toContain("copy")
+})
+
+test("mix maps selected audio tracks, applies gains and copies video", () => {
+  const tracks = parseMixTracks(["0=-5", "1=-3", "2=9"], ["2=-62"], ["2=5"])
+  const command = mixAudio("a/recording.mkv", tracks)
+  const filter = command.argv[command.argv.indexOf("-filter_complex") + 1]
+  expect(command.output).toBe("a/recording_mixed.mp4")
+  expect(mixAudio("Z:\\Recordings\\recording.mkv", tracks).output).toBe("Z:\\Recordings\\recording_mixed.mp4")
+  expect(filter).toContain("[0:a:0]volume=-5dB[t0]")
+  expect(filter).toContain("[0:a:1]volume=-3dB[t1]")
+  expect(filter).toContain("[0:a:2]atempo=1.000005,atrim=start=0.062000,asetpts=PTS-STARTPTS,volume=9dB[t2]")
+  expect(filter).toContain("alimiter=limit=0.70:level=0")
+  expect(command.argv).toContain("0:v:0")
+  expect(command.argv).toContain("copy")
+  expect(command.argv).toContain("aac")
+})
+
+test("mix track values reject missing, repeated or invalid selections", () => {
+  expect(() => parseMixTracks(["0=-5"])).toThrow("at least two")
+  expect(() => parseMixTracks(["0=-5", "0=2"])).toThrow("cannot repeat")
+  expect(() => parseMixTracks(["one=-5", "1=2"])).toThrow("invalid --track")
+  expect(() => parseMixTracks(["0=-61", "1=2"])).toThrow("invalid --track")
+  expect(() => parseMixTracks(["0=-5", "1=2"], ["2=-20"])).toThrow("unselected audio index")
+  expect(() => parseMixTracks(["0=-5", "1=2"], ["1=-501"])).toThrow("invalid --offset")
+  expect(() => parseMixTracks(["0=-5", "1=2"], [], ["1=5001"])).toThrow("invalid --drift")
 })
 
 test("join takes two files and builds a concat list beside the output", () => {

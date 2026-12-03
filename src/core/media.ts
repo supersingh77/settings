@@ -1,14 +1,17 @@
+import { UsageError } from "./errors"
+
 export type MediaCommand = { output: string; argv: string[] }
+export type MixTrack = { stream: number; gainDb: number; offsetMs?: number; ratePpm?: number }
 
 export const AUDIO_BITRATE = "192k"
 
 function directoryOf(path: string): string {
-  const at = path.lastIndexOf("/")
+  const at = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"))
   return at < 0 ? "" : path.slice(0, at)
 }
 
 function baseName(path: string): string {
-  const at = path.lastIndexOf("/")
+  const at = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"))
   return at < 0 ? path : path.slice(at + 1)
 }
 
@@ -19,7 +22,9 @@ function stem(path: string): string {
 }
 
 function joinPath(directory: string, name: string): string {
-  return directory === "" ? name : directory + "/" + name
+  if (directory === "") return name
+  const separator = directory.includes("\\") && !directory.includes("/") ? "\\" : "/"
+  return directory + separator + name
 }
 
 export function extractAudio(video: string, output?: string): MediaCommand {
@@ -44,6 +49,65 @@ export function denoiseAudio(video: string, output?: string): MediaCommand {
     "ffmpeg", "-y", "-i", video,
     "-map", "0:v:0", "-map", "0:a:0",
     "-c:v", "copy", "-af", "afftdn", "-c:a", "aac", "-b:a", AUDIO_BITRATE,
+    "-movflags", "+faststart", target,
+  ]
+  return { output: target, argv }
+}
+
+function indexedValue(value: string, flag: string, minimum: number, maximum: number): { stream: number; value: number } {
+  const match = /^(\d+)=([+-]?(?:\d+(?:\.\d*)?|\.\d+))$/.exec(value)
+  const stream = Number(match?.[1])
+  const amount = Number(match?.[2])
+  if (!match || !Number.isInteger(stream) || !Number.isFinite(amount) || amount < minimum || amount > maximum) {
+    throw new UsageError(`invalid --${flag} ${value}; use audio-index=value from ${minimum} to ${maximum}`)
+  }
+  return { stream, value: amount }
+}
+
+export function parseMixTracks(values: readonly string[], offsets: readonly string[] = [], rates: readonly string[] = []): MixTrack[] {
+  if (values.length < 2) throw new UsageError("media mix needs at least two --track values")
+  const tracks: MixTrack[] = values.map((value) => {
+    const parsed = indexedValue(value, "track", -60, 24)
+    return { stream: parsed.stream, gainDb: parsed.value }
+  })
+  if (new Set(tracks.map((track) => track.stream)).size !== tracks.length) {
+    throw new UsageError("media mix cannot repeat an audio index")
+  }
+  const byStream = new Map(tracks.map((track) => [track.stream, track]))
+  const apply = (items: readonly string[], flag: string, minimum: number, maximum: number, key: "offsetMs" | "ratePpm") => {
+    const seen = new Set<number>()
+    for (const item of items) {
+      const parsed = indexedValue(item, flag, minimum, maximum)
+      const track = byStream.get(parsed.stream)
+      if (!track) throw new UsageError(`--${flag} refers to unselected audio index ${parsed.stream}`)
+      if (seen.has(parsed.stream)) throw new UsageError(`--${flag} cannot repeat an audio index`)
+      track[key] = parsed.value
+      seen.add(parsed.stream)
+    }
+  }
+  apply(offsets, "offset", -500, 500, "offsetMs")
+  apply(rates, "drift", -5000, 5000, "ratePpm")
+  return tracks
+}
+
+export function mixAudio(video: string, tracks: readonly MixTrack[], output?: string): MediaCommand {
+  const target = output ?? joinPath(directoryOf(video), stem(video) + "_mixed.mp4")
+  const filters = tracks.map((track, index) => {
+    const chain: string[] = []
+    if (track.ratePpm) chain.push(`atempo=${(1 + track.ratePpm / 1_000_000).toFixed(6)}`)
+    if (track.offsetMs !== undefined && track.offsetMs < 0) chain.push(`atrim=start=${(Math.abs(track.offsetMs) / 1000).toFixed(6)}`)
+    if (track.offsetMs !== undefined && track.offsetMs > 0) chain.push(`adelay=${track.offsetMs}|${track.offsetMs}`)
+    if (track.offsetMs !== undefined || track.ratePpm !== undefined) chain.push("asetpts=PTS-STARTPTS")
+    chain.push(`volume=${track.gainDb}dB`)
+    return `[0:a:${track.stream}]${chain.join(",")}[t${index}]`
+  })
+  const inputs = tracks.map((_, index) => `[t${index}]`).join("")
+  filters.push(`${inputs}amix=inputs=${tracks.length}:duration=first:normalize=0,alimiter=limit=0.70:level=0:attack=5:release=50[mix]`)
+  const argv = [
+    "ffmpeg", "-y", "-i", video,
+    "-filter_complex", filters.join(";"),
+    "-map", "0:v:0", "-map", "[mix]",
+    "-c:v", "copy", "-c:a", "aac", "-b:a", AUDIO_BITRATE,
     "-movflags", "+faststart", target,
   ]
   return { output: target, argv }

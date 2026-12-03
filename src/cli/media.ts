@@ -7,7 +7,7 @@ import * as mediaModule from "../core/media"
 import { ffmpegArgv, isWindows } from "../runtime/media"
 import type { Ctx, Outcome, Verb } from "./ctx"
 
-const USAGE = "media extract <video> [output] | remux <video> <audio> [output] | join <first> <second> [output] | denoise <video> [output] | mic [--seconds N] | levels <file|folder>"
+const USAGE = "media extract <video> [output] | remux <video> <audio> [output] | join <first> <second> [output] | denoise <video> [output] | mix <video> [output] --track <index>=<gain-db>... [--offset <index>=<ms>] [--drift <index>=<ppm>] | mic [--seconds N] | levels <file|folder>"
 
 const NOISE_SECONDS = 5
 const VOICE_START = 5
@@ -149,6 +149,14 @@ const media: Verb = {
     if (action === "remux" && rest[0] && rest[1]) return command(ctx, mediaModule.remuxAudio(rest[0], rest[1], rest[2]))
     if (action === "denoise" && rest[0]) return command(ctx, mediaModule.denoiseAudio(rest[0], rest[1]))
     if (action === "join" && rest[0] && rest[1]) return join(ctx, rest[0], rest[1], rest[2])
+    if (action === "mix" && rest[0]) {
+      const tracks = mediaModule.parseMixTracks(
+        ctx.args.values.track ?? [],
+        ctx.args.values.offset ?? [],
+        ctx.args.values.drift ?? [],
+      )
+      return command(ctx, mediaModule.mixAudio(rest[0], tracks, rest[1]))
+    }
     if (action === "mic") return mic(ctx)
     if (action === "levels" && rest[0]) return levels(ctx, rest[0])
     throw new UsageError(USAGE)
