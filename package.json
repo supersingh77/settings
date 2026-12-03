@@ -6,10 +6,10 @@
     "dev": "bun src/cli/main.ts",
     "check": "bun src/cli/main.ts check",
     "test": "bun test",
-    "typecheck": "tsc --noEmit",
-    "build": "tsc --noEmit && tsc -p web/tsconfig.json --noEmit && vite build",
+    "typecheck": "tsc --noEmit && tsc -p web/tsconfig.json --noEmit",
+    "verify": "bun run check && bun test && bun run typecheck",
+    "build": "bun run typecheck && vite build",
     "build:cli": "bun build --compile src/cli/main.ts --outfile dist/dev",
-    "lint": "bun src/cli/main.ts check",
     "web": "bun src/cli/server.ts",
     "web:dev": "vite"
   },
