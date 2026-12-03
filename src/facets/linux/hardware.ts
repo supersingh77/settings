@@ -1,5 +1,6 @@
-import type { Change, Facet } from "../../core/facet"
+import type { Change } from "../../core/facet"
 import type { Item, Scalar, Step } from "../../core/types"
+import type { Def } from "../define"
 
 const TYPES = new Set(["disk", "part", "lvm", "crypt"])
 
@@ -155,9 +156,7 @@ function planChange(_change: Change): Step[] {
   return []
 }
 
-export const hardware: Facet = {
-  name: "hardware",
-  platform: "linux",
+export const hardware: Def = {
   mode: "observed",
   command: () => ({ argv: ["bash", "-c", SCRIPT] }),
   parse: parseHardware,

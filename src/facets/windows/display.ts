@@ -1,5 +1,5 @@
-import type { Facet } from "../../core/facet"
 import type { Item } from "../../core/types"
+import { jsonRows, type Def } from "../define"
 
 type DisplayRow = {
   device?: string
@@ -10,10 +10,7 @@ type DisplayRow = {
 }
 
 function parseDisplay(stdout: string): Item[] {
-  const trimmed = stdout.trim()
-  if (!trimmed) return []
-  const raw = JSON.parse(trimmed) as DisplayRow | DisplayRow[]
-  const rows = Array.isArray(raw) ? raw : [raw]
+  const rows = jsonRows<DisplayRow>(stdout)
   const items: Item[] = []
   for (const row of rows) {
     const device = row.device?.trim() ?? ""
@@ -28,14 +25,10 @@ function parseDisplay(stdout: string): Item[] {
       },
     })
   }
-  return items.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  return items
 }
 
-export const display: Facet = {
-  name: "display",
-  platform: "windows",
+export const display: Def = {
   mode: "observed",
-  command: () => ({ argv: ["pwsh", "-NoProfile", "-File", "src/facets/windows/display.ps1"] }),
   parse: parseDisplay,
-  plan: () => [],
 }

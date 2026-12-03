@@ -1,5 +1,6 @@
-import type { Change, Facet } from "../../core/facet"
+import type { Change } from "../../core/facet"
 import type { Item, Step } from "../../core/types"
+import type { Def } from "../define"
 
 const PACKAGES = ["7zip", "7zip-standalone", "android-tools", "ffmpeg-free", "gh"]
 
@@ -51,9 +52,7 @@ function planChange(change: Change): Step[] {
   return [{ id: change.id + ":install", item: change.id, argv: ["sudo", "dnf", "install", "-y", pkg], needs: "toolbox", destructive: false }]
 }
 
-export const toolbox: Facet = {
-  name: "toolbox",
-  platform: "linux",
+export const toolbox: Def = {
   mode: "managed",
   command: () => ({ argv: ["bash", "-c", SCRIPT] }),
   parse: parseToolbox,

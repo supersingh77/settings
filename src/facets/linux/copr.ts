@@ -1,5 +1,6 @@
-import type { Change, Facet } from "../../core/facet"
+import type { Change } from "../../core/facet"
 import type { Item, Step } from "../../core/types"
+import type { Def } from "../define"
 
 const REPO = /^_copr:(?:copr\.fedorainfracloud\.org:)?([^:]+):([^:]+)\.repo$/
 const SAFE = /^[A-Za-z0-9][A-Za-z0-9._+-]*$/
@@ -44,9 +45,7 @@ function planChange(change: Change): Step[] {
   }]
 }
 
-export const copr: Facet = {
-  name: "copr",
-  platform: "linux",
+export const copr: Def = {
   mode: "managed",
   command: () => ({
     argv: ["find", "/etc/yum.repos.d", "-maxdepth", "1", "-name", "_copr*", "-printf", "%f\n"],

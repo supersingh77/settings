@@ -1,5 +1,6 @@
-import type { Change, Facet } from "../../core/facet"
+import type { Change } from "../../core/facet"
 import type { Item, Step } from "../../core/types"
+import type { Def } from "../define"
 
 type Deployment = {
   booted?: boolean
@@ -49,9 +50,7 @@ function planChange(change: Change): Step[] {
   return []
 }
 
-export const rpmOstree: Facet = {
-  name: "rpm-ostree",
-  platform: "linux",
+export const rpmOstree: Def = {
   mode: "managed",
   command: () => ({ argv: ["rpm-ostree", "status", "--json"] }),
   parse: parseStatus,

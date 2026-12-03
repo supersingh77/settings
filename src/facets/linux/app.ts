@@ -1,6 +1,7 @@
 import { PreconditionError } from "../../core/errors"
-import type { Change, Cmd, Facet, Repo } from "../../core/facet"
+import type { Change, Cmd, Repo } from "../../core/facet"
 import type { Device, Item, Step } from "../../core/types"
+import type { Def } from "../define"
 
 function expand(template: string, home: string): string {
   return template.replaceAll("{home}", home)
@@ -44,9 +45,7 @@ function planChange(change: Change, repo: Repo): Step[] {
   return [{ id: `app:${name}:${action}`, item: change.id, recipe: name, action, destructive: action === "remove" }]
 }
 
-export const app: Facet = {
-  name: "app",
-  platform: "linux",
+export const app: Def = {
   mode: "managed",
   command,
   parse: parseApps,

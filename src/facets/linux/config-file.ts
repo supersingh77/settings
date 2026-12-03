@@ -1,5 +1,6 @@
-import type { Change, Facet } from "../../core/facet"
+import type { Change } from "../../core/facet"
 import type { Item, Step } from "../../core/types"
+import type { Def } from "../define"
 
 const PATH = "/etc/UPower/UPower.conf"
 const KEYS = [
@@ -36,9 +37,7 @@ function planChange(_change: Change): Step[] {
   return []
 }
 
-export const configFile: Facet = {
-  name: "config-file",
-  platform: "linux",
+export const configFile: Def = {
   mode: "observed",
   command: () => ({ argv: ["cat", PATH] }),
   parse: parseConfig,

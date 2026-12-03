@@ -1,5 +1,6 @@
-import type { Change, Facet } from "../../core/facet"
+import type { Change } from "../../core/facet"
 import type { Item, Step } from "../../core/types"
+import type { Def } from "../define"
 
 const APP_ID = /^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)+$/
 
@@ -45,9 +46,7 @@ function planChange(change: Change): Step[] {
   }]
 }
 
-export const flatpak: Facet = {
-  name: "flatpak",
-  platform: "linux",
+export const flatpak: Def = {
   mode: "managed",
   command: () => ({
     argv: ["flatpak", "list", "--system", "--app", "--columns=application,version,branch,origin"],

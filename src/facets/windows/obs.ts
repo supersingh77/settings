@@ -1,5 +1,5 @@
-import type { Facet } from "../../core/facet"
 import type { Item, Scalar } from "../../core/types"
+import { jsonDoc, type Def } from "../define"
 
 type IniMap = Record<string, string | undefined>
 
@@ -105,9 +105,8 @@ function trackItems(advanced: IniMap): Item[] {
 }
 
 function parseObs(stdout: string): Item[] {
-  const trimmed = stdout.trim()
-  if (trimmed === "") return []
-  const dump = JSON.parse(trimmed) as ObsDump
+  const dump = jsonDoc<ObsDump>(stdout)
+  if (dump === undefined) return []
   const video = dump.video ?? {}
   const advanced = dump.advanced ?? {}
   const items = [
@@ -118,14 +117,10 @@ function parseObs(stdout: string): Item[] {
     ...trackItems(advanced),
     ...fieldsOf(dump.audio, AUDIO),
   ]
-  return items.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  return items
 }
 
-export const obs: Facet = {
-  name: "obs",
-  platform: "windows",
+export const obs: Def = {
   mode: "observed",
-  command: () => ({ argv: ["pwsh", "-NoProfile", "-File", "src/facets/windows/obs.ps1"] }),
   parse: parseObs,
-  plan: () => [],
 }

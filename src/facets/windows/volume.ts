@@ -1,5 +1,5 @@
-import type { Facet } from "../../core/facet"
 import type { Item } from "../../core/types"
+import { jsonRows, type Def } from "../define"
 
 type VolumeRow = {
   letter?: string
@@ -10,10 +10,7 @@ type VolumeRow = {
 }
 
 function parseVolume(stdout: string): Item[] {
-  const trimmed = stdout.trim()
-  if (!trimmed) return []
-  const raw = JSON.parse(trimmed) as VolumeRow | VolumeRow[]
-  const rows = Array.isArray(raw) ? raw : [raw]
+  const rows = jsonRows<VolumeRow>(stdout)
   const items: Item[] = []
   for (const row of rows) {
     const letter = row.letter?.trim()
@@ -30,14 +27,10 @@ function parseVolume(stdout: string): Item[] {
       },
     })
   }
-  return items.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  return items
 }
 
-export const volume: Facet = {
-  name: "volume",
-  platform: "windows",
+export const volume: Def = {
   mode: "observed",
-  command: () => ({ argv: ["pwsh", "-NoProfile", "-File", "src/facets/windows/volume.ps1"] }),
   parse: parseVolume,
-  plan: () => [],
 }

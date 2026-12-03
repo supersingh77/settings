@@ -1,5 +1,5 @@
-import type { Facet } from "../../core/facet"
 import type { Item, Scalar } from "../../core/types"
+import { item, jsonRows, type Def } from "../define"
 
 type AppxRow = {
   name?: string
@@ -22,10 +22,7 @@ function newer(candidate: string, current: string): boolean {
 }
 
 function parseAppx(stdout: string): Item[] {
-  const trimmed = stdout.trim()
-  if (!trimmed) return []
-  const raw = JSON.parse(trimmed) as AppxRow | AppxRow[]
-  const rows = Array.isArray(raw) ? raw : [raw]
+  const rows = jsonRows<AppxRow>(stdout)
   const byId = new Map<string, Item>()
   for (const row of rows) {
     const name = row.name?.trim()
@@ -36,20 +33,12 @@ function parseAppx(stdout: string): Item[] {
     if (version) o.version = version
     const seen = byId.get(id)?.o?.version
     if (typeof seen === "string" && !newer(version ?? "", seen)) continue
-    byId.set(id, {
-      id,
-      a: {},
-      ...(Object.keys(o).length > 0 ? { o } : {}),
-    })
+    byId.set(id, item(id, {}, o))
   }
-  return [...byId.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  return [...byId.values()]
 }
 
-export const appx: Facet = {
-  name: "appx",
-  platform: "windows",
+export const appx: Def = {
   mode: "observed",
-  command: () => ({ argv: ["pwsh", "-NoProfile", "-File", "src/facets/windows/appx.ps1"] }),
   parse: parseAppx,
-  plan: () => [],
 }

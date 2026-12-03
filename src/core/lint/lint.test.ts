@@ -62,12 +62,11 @@ test("notes need front matter, no dates, and refs that resolve", () => {
   expect(rulesOf([note("2026-11-24-x", "")])).toEqual(["notes"])
 })
 
-test("facet files must be named, registered and have fixtures", () => {
-  const facet = file("src/facets/linux/flatpak.ts", 'export const flatpak = { name: "flatpak", platform: "linux" }\n')
+test("facet files must be registered and have fixtures", () => {
+  const facet = file("src/facets/linux/flatpak.ts", "export const flatpak = {}\n")
   const index = file("src/facets/index.ts", 'import { flatpak } from "./linux/flatpak"\n')
   const fixtures = [file("data/fixtures/linux/flatpak/a.txt", ""), file("data/fixtures/linux/flatpak/a.golden.jsonl", "")]
   expect(rulesOf([facet, index, ...fixtures])).toEqual([])
   expect(rulesOf([facet, file("src/facets/index.ts", ""), ...fixtures])).toEqual(["facet-files"])
   expect(rulesOf([facet, index])).toEqual(["facet-files", "facet-files"])
-  expect(rulesOf([file("src/facets/linux/flatpak.ts", 'export const x = { name: "other", platform: "linux" }\n'), index, ...fixtures])).toEqual(["facet-files"])
 })

@@ -1,5 +1,6 @@
-import type { Change, Facet } from "../../core/facet"
+import type { Change } from "../../core/facet"
 import type { Item, Scalar, Step } from "../../core/types"
+import { item, type Def } from "../define"
 
 type WingetExport = {
   Sources?: Array<{
@@ -17,14 +18,10 @@ function parseExport(stdout: string): Item[] {
       const id = pkg.PackageIdentifier?.trim()
       if (!id) continue
       const o: Record<string, Scalar> = pkg.Version ? { version: pkg.Version } : {}
-      byId.set(`winget:${id}`, {
-        id: `winget:${id}`,
-        a: { source },
-        ...(Object.keys(o).length > 0 ? { o } : {}),
-      })
+      byId.set(`winget:${id}`, item(`winget:${id}`, { source }, o))
     }
   }
-  return [...byId.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  return [...byId.values()]
 }
 
 function planChange(change: Change): Step[] {
@@ -56,11 +53,8 @@ function planChange(change: Change): Step[] {
   }]
 }
 
-export const winget: Facet = {
-  name: "winget",
-  platform: "windows",
+export const winget: Def = {
   mode: "managed",
-  command: () => ({ argv: ["pwsh", "-NoProfile", "-File", "src/facets/windows/winget.ps1"] }),
   parse: parseExport,
   plan: planChange,
 }

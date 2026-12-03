@@ -1,5 +1,5 @@
-import type { Facet } from "../../core/facet"
 import type { Item } from "../../core/types"
+import { jsonRows, type Def } from "../define"
 
 type SteamRow = {
   path?: string
@@ -8,10 +8,7 @@ type SteamRow = {
 }
 
 function parseSteam(stdout: string): Item[] {
-  const trimmed = stdout.trim()
-  if (!trimmed) return []
-  const raw = JSON.parse(trimmed) as SteamRow | SteamRow[]
-  const rows = Array.isArray(raw) ? raw : [raw]
+  const rows = jsonRows<SteamRow>(stdout)
   const items: Item[] = []
   for (const row of rows) {
     if (!row.path) continue
@@ -21,14 +18,10 @@ function parseSteam(stdout: string): Item[] {
       o: { apps: typeof row.apps === "number" ? row.apps : 0 },
     })
   }
-  return items.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  return items
 }
 
-export const steam: Facet = {
-  name: "steam",
-  platform: "windows",
+export const steam: Def = {
   mode: "observed",
-  command: () => ({ argv: ["pwsh", "-NoProfile", "-File", "src/facets/windows/steam.ps1"] }),
   parse: parseSteam,
-  plan: () => [],
 }

@@ -1,13 +1,10 @@
-import type { Facet } from "../../core/facet"
 import type { Item, Scalar } from "../../core/types"
+import { jsonRows, type Def } from "../define"
 
 type ShortcutRow = { name?: string; target?: string; arguments?: string }
 
 function parseTaskbar(stdout: string): Item[] {
-  const trimmed = stdout.trim()
-  if (trimmed === "") return []
-  const raw = JSON.parse(trimmed) as ShortcutRow | ShortcutRow[]
-  const rows = Array.isArray(raw) ? raw : [raw]
+  const rows = jsonRows<ShortcutRow>(stdout)
   const items: Item[] = []
   for (const row of rows) {
     const name = row.name?.trim() ?? ""
@@ -19,14 +16,10 @@ function parseTaskbar(stdout: string): Item[] {
     if (args !== "") a.arguments = args
     items.push({ id: `taskbar:${name}`, a })
   }
-  return items.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  return items
 }
 
-export const taskbar: Facet = {
-  name: "taskbar",
-  platform: "windows",
+export const taskbar: Def = {
   mode: "observed",
-  command: () => ({ argv: ["pwsh", "-NoProfile", "-File", "src/facets/windows/taskbar.ps1"] }),
   parse: parseTaskbar,
-  plan: () => [],
 }

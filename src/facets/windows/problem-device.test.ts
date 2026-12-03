@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { sortItems } from "../../core/store"
 import { problemDevice } from "./problem-device"
 
 const healthy = JSON.stringify({ text: "Microsoft PnP Utility\n\nNo devices were found.\n" })
@@ -27,7 +28,7 @@ test("no problem devices parses to nothing", () => {
 })
 
 test("each problem device becomes one item with its code and status", () => {
-  const items = problemDevice.parse(twoProblems)
+  const items = sortItems(problemDevice.parse(twoProblems))
   expect(items.map((item) => item.id)).toEqual(["problem-device:PCI\\VEN_2", "problem-device:USB\\VID_1"])
   expect(items[0]?.a).toEqual({ class: "Display", description: "Other Thing", problemCode: 28 })
   expect(items[1]?.a).toEqual({ class: "USB", description: "Broken Thing", problemCode: 10 })

@@ -1,5 +1,5 @@
-import type { Facet } from "../../core/facet"
 import type { Item, Scalar } from "../../core/types"
+import { item, jsonDoc, type Def } from "../define"
 
 type BiosRow = { vendor?: string; version?: string; date?: string }
 type BoardRow = { manufacturer?: string; product?: string }
@@ -30,10 +30,6 @@ function put(target: Record<string, Scalar>, key: string, value: string | number
   else if (typeof value === "string" && value !== "") target[key] = value
 }
 
-function makeItem(id: string, a: Record<string, Scalar>, o: Record<string, Scalar>): Item {
-  return { id, a, ...(Object.keys(o).length > 0 ? { o } : {}) }
-}
-
 function boardItems(data: HardwareDump): Item[] {
   const product = data.board?.product?.trim() ?? ""
   if (!product) return []
@@ -43,7 +39,7 @@ function boardItems(data: HardwareDump): Item[] {
   put(o, "biosVendor", data.bios?.vendor?.trim())
   put(o, "biosVersion", data.bios?.version?.trim())
   put(o, "biosDate", data.bios?.date?.trim())
-  return [makeItem(`board:${product}`, a, o)]
+  return [item(`board:${product}`, a, o)]
 }
 
 function cpuItems(data: HardwareDump): Item[] {
@@ -54,7 +50,7 @@ function cpuItems(data: HardwareDump): Item[] {
   put(a, "threads", data.cpu?.threads)
   const o: Record<string, Scalar> = {}
   put(o, "mhz", data.cpu?.mhz)
-  return [makeItem(`cpu:${name}`, a, o)]
+  return [item(`cpu:${name}`, a, o)]
 }
 
 function dimmKey(row: DimmRow): string {
@@ -77,7 +73,7 @@ function dimmItems(data: HardwareDump): Item[] {
     put(a, "partNumber", row.partNumber?.trim())
     const o: Record<string, Scalar> = {}
     put(o, "configured", row.configured)
-    items.push(makeItem(`dimm:${key}`, a, o))
+    items.push(item(`dimm:${key}`, a, o))
   }
   return items
 }
@@ -92,7 +88,7 @@ function gpuItems(data: HardwareDump): Item[] {
     const o: Record<string, Scalar> = {}
     put(o, "driverVersion", row.version?.trim())
     put(o, "driverDate", row.date?.trim())
-    items.push(makeItem(`gpu:${name}`, a, o))
+    items.push(item(`gpu:${name}`, a, o))
   }
   return items
 }
@@ -105,15 +101,14 @@ function monitorItems(data: HardwareDump): Item[] {
     const o: Record<string, Scalar> = {}
     put(o, "inf", (row.inf ?? []).join(", "))
     put(o, "icm", (row.icm ?? []).join(", "))
-    items.push(makeItem(`monitor:${name}`, {}, o))
+    items.push(item(`monitor:${name}`, {}, o))
   }
   return items
 }
 
 function parseHardware(stdout: string): Item[] {
-  const trimmed = stdout.trim()
-  if (!trimmed) return []
-  const data = JSON.parse(trimmed) as HardwareDump
+  const data = jsonDoc<HardwareDump>(stdout)
+  if (data === undefined) return []
   const items = [
     ...boardItems(data),
     ...cpuItems(data),
@@ -121,14 +116,10 @@ function parseHardware(stdout: string): Item[] {
     ...gpuItems(data),
     ...monitorItems(data),
   ]
-  return items.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  return items
 }
 
-export const hardware: Facet = {
-  name: "hardware",
-  platform: "windows",
+export const hardware: Def = {
   mode: "observed",
-  command: () => ({ argv: ["pwsh", "-NoProfile", "-File", "src/facets/windows/hardware.ps1"] }),
   parse: parseHardware,
-  plan: () => [],
 }

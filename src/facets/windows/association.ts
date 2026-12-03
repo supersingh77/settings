@@ -1,5 +1,6 @@
-import type { Change, Facet } from "../../core/facet"
+import type { Change } from "../../core/facet"
 import type { Item, Needs, Scalar, Step } from "../../core/types"
+import { jsonDoc, type Def } from "../define"
 
 type ExtensionRow = {
   ext?: string
@@ -29,10 +30,6 @@ type Probe = {
 const HKCR = "HKCR"
 const HKCU = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts"
 
-function byId(a: Item, b: Item): number {
-  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
-}
-
 function text(value: Scalar | Scalar[] | undefined): string {
   return typeof value === "string" ? value : ""
 }
@@ -42,9 +39,8 @@ function texts(value: Scalar | Scalar[] | undefined): string[] {
 }
 
 function parseAssociations(stdout: string): Item[] {
-  const trimmed = stdout.trim()
-  if (trimmed === "") return []
-  const data = JSON.parse(trimmed) as Probe
+  const data = jsonDoc<Probe>(stdout)
+  if (data === undefined) return []
   const items: Item[] = []
   const progIds = new Set<string>()
   for (const row of data.progids ?? []) {
@@ -71,7 +67,7 @@ function parseAssociations(stdout: string): Item[] {
     if (!exe || !row.command) continue
     items.push({ id: `app-reg:${exe}`, a: { friendly: row.friendly ?? "", command: row.command } })
   }
-  return items.sort(byId)
+  return items
 }
 
 function hkcr(...parts: string[]): string {
@@ -189,11 +185,8 @@ function planChange(change: Change): Step[] {
   return []
 }
 
-export const association: Facet = {
-  name: "association",
-  platform: "windows",
+export const association: Def = {
   mode: "managed",
-  command: () => ({ argv: ["pwsh", "-NoProfile", "-File", "src/facets/windows/association.ps1"] }),
   parse: parseAssociations,
   plan: planChange,
 }

@@ -1,5 +1,5 @@
-import type { Facet } from "../../core/facet"
 import type { Item, Scalar } from "../../core/types"
+import { jsonRows, type Def } from "../define"
 
 type ArpRow = {
   name?: string
@@ -16,10 +16,7 @@ export function normalizeAppName(raw: string): string {
 }
 
 function parseArp(stdout: string): Item[] {
-  const trimmed = stdout.trim()
-  if (!trimmed) return []
-  const raw = JSON.parse(trimmed) as ArpRow | ArpRow[]
-  const rows = Array.isArray(raw) ? raw : [raw]
+  const rows = jsonRows<ArpRow>(stdout)
   const byId = new Map<string, Item>()
   for (const row of rows) {
     const cleanRaw = (row.name ?? "").replace(/\u0000/g, "").trim()
@@ -32,14 +29,10 @@ function parseArp(stdout: string): Item[] {
     if (version) o.version = version
     byId.set(id, { id, a: {}, o })
   }
-  return [...byId.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  return [...byId.values()]
 }
 
-export const registryApp: Facet = {
-  name: "registry-app",
-  platform: "windows",
+export const registryApp: Def = {
   mode: "observed",
-  command: () => ({ argv: ["pwsh", "-NoProfile", "-File", "src/facets/windows/registry-app.ps1"] }),
   parse: parseArp,
-  plan: () => [],
 }

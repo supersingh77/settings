@@ -1,6 +1,7 @@
 import { PreconditionError } from "../../core/errors"
-import type { Cmd, Facet, Repo } from "../../core/facet"
+import type { Cmd, Repo } from "../../core/facet"
 import type { Device, Item, Step } from "../../core/types"
+import type { Def } from "../define"
 
 const SCRIPT = [
   "for k in ro.product.model ro.product.device ro.product.name ro.build.version.release ro.build.version.sdk ro.build.display.id ro.build.fingerprint ro.build.version.security_patch ro.miui.ui.version.name ro.boot.vbmeta.device_state ro.boot.verifiedbootstate; do printf 'prop\\t%s\\t%s\\n' \"$k\" \"$(getprop \"$k\")\"; done",
@@ -92,9 +93,7 @@ function planChange(_change: unknown, _repo: Repo): Step[] {
   return []
 }
 
-export const android: Facet = {
-  name: "android",
-  platform: "android",
+export const android: Def = {
   mode: "observed",
   command,
   parse: parsePhone,

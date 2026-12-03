@@ -1,5 +1,5 @@
-import type { Facet } from "../../core/facet"
 import type { Item, Scalar } from "../../core/types"
+import { item, jsonDoc, type Def } from "../define"
 
 type ProblemDeviceDump = { text?: string }
 
@@ -24,9 +24,8 @@ function fieldsOf(block: string): Map<string, string> {
 }
 
 function parseProblemDevices(stdout: string): Item[] {
-  const trimmed = stdout.trim()
-  if (!trimmed) return []
-  const data = JSON.parse(trimmed) as ProblemDeviceDump
+  const data = jsonDoc<ProblemDeviceDump>(stdout)
+  if (data === undefined) return []
   const text = (data.text ?? "").replaceAll("\r\n", "\n")
   if (/No devices were found/i.test(text)) return []
   const items: Item[] = []
@@ -44,16 +43,12 @@ function parseProblemDevices(stdout: string): Item[] {
     const o: Record<string, Scalar> = {}
     const status = fields.get("status")
     if (status !== undefined) o.status = status
-    items.push({ id: `problem-device:${instanceId}`, a, ...(Object.keys(o).length > 0 ? { o } : {}) })
+    items.push(item(`problem-device:${instanceId}`, a, o))
   }
-  return items.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  return items
 }
 
-export const problemDevice: Facet = {
-  name: "problem-device",
-  platform: "windows",
+export const problemDevice: Def = {
   mode: "observed",
-  command: () => ({ argv: ["pwsh", "-NoProfile", "-File", "src/facets/windows/problem-device.ps1"] }),
   parse: parseProblemDevices,
-  plan: () => [],
 }

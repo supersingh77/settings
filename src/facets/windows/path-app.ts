@@ -1,5 +1,5 @@
-import type { Facet } from "../../core/facet"
 import type { Item, Scalar } from "../../core/types"
+import { item, jsonRows, type Def } from "../define"
 
 type PathAppRow = {
   name?: string
@@ -8,10 +8,7 @@ type PathAppRow = {
 }
 
 function parsePathApp(stdout: string): Item[] {
-  const trimmed = stdout.trim()
-  if (!trimmed) return []
-  const raw = JSON.parse(trimmed) as PathAppRow | PathAppRow[]
-  const rows = Array.isArray(raw) ? raw : [raw]
+  const rows = jsonRows<PathAppRow>(stdout)
   const byId = new Map<string, Item>()
   for (const row of rows) {
     const name = row.name?.trim()
@@ -21,20 +18,12 @@ function parsePathApp(stdout: string): Item[] {
     const o: Record<string, Scalar> = {}
     const version = row.version?.trim()
     if (version) o.version = version
-    byId.set(id, {
-      id,
-      a: { path },
-      ...(Object.keys(o).length > 0 ? { o } : {}),
-    })
+    byId.set(id, item(id, { path }, o))
   }
-  return [...byId.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  return [...byId.values()]
 }
 
-export const pathApp: Facet = {
-  name: "path-app",
-  platform: "windows",
+export const pathApp: Def = {
   mode: "observed",
-  command: () => ({ argv: ["pwsh", "-NoProfile", "-File", "src/facets/windows/path-app.ps1"] }),
   parse: parsePathApp,
-  plan: () => [],
 }
