@@ -132,12 +132,11 @@
 {"id":"android:com.anthropic.claude","a":{"installed":true,"thirdParty":true}}
 {"id":"android:com.bsp.catchlog","a":{"installed":false,"thirdParty":false}}
 {"id":"android:com.companyname.Aurelia","a":{"installed":true,"thirdParty":true}}
+{"id":"android:com.cookie.emerald","a":{"installed":true,"thirdParty":true}}
 {"id":"android:com.csam.icici.bank.imobile","a":{"installed":true,"thirdParty":true}}
 {"id":"android:com.deepseek.chat","a":{"installed":true,"thirdParty":true}}
-{"id":"android:com.digilocker.android","a":{"installed":true,"thirdParty":true}}
-{"id":"android:com.doubleangels.nextdnsmanagement","a":{"installed":true,"thirdParty":true}}
+{"id":"android:com.discord","a":{"installed":true,"thirdParty":true}}
 {"id":"android:com.facebook.appmanager","a":{"installed":false,"thirdParty":false}}
-{"id":"android:com.facebook.katana","a":{"installed":true,"thirdParty":true}}
 {"id":"android:com.facebook.orca","a":{"installed":true,"thirdParty":true}}
 {"id":"android:com.facebook.services","a":{"installed":false,"thirdParty":false}}
 {"id":"android:com.facebook.system","a":{"installed":false,"thirdParty":false}}
@@ -155,7 +154,6 @@
 {"id":"android:com.google.android.apps.dynamite","a":{"installed":true,"thirdParty":true}}
 {"id":"android:com.google.android.apps.fitness","a":{"installed":true,"thirdParty":true}}
 {"id":"android:com.google.android.apps.googleassistant","a":{"installed":false,"thirdParty":false}}
-{"id":"android:com.google.android.apps.labs.language.tailwind","a":{"installed":true,"thirdParty":true}}
 {"id":"android:com.google.android.apps.maps","a":{"installed":true,"thirdParty":false}}
 {"id":"android:com.google.android.apps.messaging","a":{"installed":true,"thirdParty":false}}
 {"id":"android:com.google.android.apps.nbu.files","a":{"installed":true,"thirdParty":true}}
@@ -232,7 +230,6 @@
 {"id":"android:com.google.mainline.telemetry","a":{"installed":true,"thirdParty":false}}
 {"id":"android:com.grofers.customerapp","a":{"installed":true,"thirdParty":true}}
 {"id":"android:com.irccloud.android","a":{"installed":true,"thirdParty":true}}
-{"id":"android:com.jio.myjio","a":{"installed":true,"thirdParty":true}}
 {"id":"android:com.kotak811mobilebankingapp.instantsavingsupiscanandpayrecharge","a":{"installed":true,"thirdParty":true}}
 {"id":"android:com.lbe.security.miui","a":{"installed":true,"thirdParty":false}}
 {"id":"android:com.longcheertel.AutoTest","a":{"installed":false,"thirdParty":false}}
@@ -372,13 +369,9 @@
 {"id":"android:com.xiaomi.xmsf","a":{"installed":true,"thirdParty":false}}
 {"id":"android:com.xiaomi.xmsfkeeper","a":{"installed":false,"thirdParty":false}}
 {"id":"android:com.yum.kfc","a":{"installed":true,"thirdParty":true}}
-{"id":"android:com.zeptoconsumerapp","a":{"installed":true,"thirdParty":true}}
-{"id":"android:dev.lovable.build","a":{"installed":true,"thirdParty":true}}
 {"id":"android:fr.smarquis.soundquicksettings","a":{"installed":true,"thirdParty":true}}
 {"id":"android:heartratemonitor.heartrate.pulse.pulseapp","a":{"installed":true,"thirdParty":true}}
 {"id":"android:in.amazon.mShop.android.shopping","a":{"installed":true,"thirdParty":true}}
-{"id":"android:in.gov.uidai.pehchaan","a":{"installed":true,"thirdParty":true}}
-{"id":"android:in.swiggy.android.instamart","a":{"installed":true,"thirdParty":true}}
 {"id":"android:miui.systemui.plugin","a":{"installed":true,"thirdParty":false}}
 {"id":"android:net.wrightflyer.le.reality","a":{"installed":true,"thirdParty":true}}
 {"id":"android:netroken.android.persistfree","a":{"installed":true,"thirdParty":true}}
