@@ -1,6 +1,7 @@
 import { Play } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { api, type Describe, type RunResult } from "../api"
+import { verbBindings } from "../verbs"
 import { Card, Heading, Pre, Segmented, Th, primaryButton } from "./ui"
 
 const presets: { label: string; argv: string[] }[] = [
@@ -113,14 +114,22 @@ export function ConsoleView({ describe, initial }: { describe: Describe; initial
             <tr>
               <Th>Verb</Th>
               <Th>Usage</Th>
+              <Th>Web Binding</Th>
               <Th>Mutates</Th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#1D222C]">
             {describe.verbs.map((verb) => (
-              <tr key={verb.name} className="hover:bg-[#171B23] cursor-pointer transition-colors" onClick={() => setLine(verb.name + " ")}>
+              <tr
+                key={verb.name}
+                className="hover:bg-[#171B23] cursor-pointer transition-colors"
+                onClick={() => setLine(verb.name + (verb.mutates === "host" ? " --dry-run" : " "))}
+              >
                 <td className="py-2.5 px-4 font-mono text-xs text-[#F1F5F9] whitespace-nowrap align-top">{verb.name}</td>
                 <td className="py-2.5 px-4 font-mono text-xs text-[#94A3B8] break-words">{verb.usage}</td>
+                <td className="py-2.5 px-4 text-xs text-[#CBD5E1] align-top">
+                  {(verbBindings[verb.name] ?? ["Unbound"]).join(" · ")}
+                </td>
                 <td className={`py-2.5 px-4 text-xs align-top ${verb.mutates === "host" ? "text-[#FBBF24]" : "text-[#CBD5E1]"}`}>{verb.mutates}</td>
               </tr>
             ))}

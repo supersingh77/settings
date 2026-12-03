@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { readdir, readFile } from "node:fs/promises"
 import { join } from "node:path"
-import { verbs as client } from "../../web/src/verbs"
+import { verbBindings, verbs as client } from "../../web/src/verbs"
 import { findRoot } from "../runtime/files"
 import { runArgv } from "./api"
 import { parseArgs } from "./args"
@@ -39,6 +39,15 @@ describe("web client parity", () => {
     const names = new Set(verbs.map((verb) => verb.name))
     for (const argv of [...Object.values(reads), ...writes]) {
       expect(names.has(parseArgs(argv).verb ?? "")).toBe(true)
+    }
+  })
+
+  test("every CLI verb has a declared web binding and no stale bindings exist", () => {
+    const cliNames = verbs.map((verb) => verb.name).sort()
+    const boundNames = Object.keys(verbBindings).sort()
+    expect(boundNames).toEqual(cliNames)
+    for (const name of boundNames) {
+      expect(verbBindings[name]?.length ?? 0).toBeGreaterThan(0)
     }
   })
 
