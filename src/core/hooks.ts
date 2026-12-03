@@ -42,6 +42,8 @@ export const RETIRED_COMMANDS = [
   "update-uad",
   "update-antigravity",
   "launch-uad",
+  "start-dsh",
+  "stop-dsh",
 ]
 
 export function isRetiredLink(name: string, target: string): boolean {

@@ -3,3 +3,5 @@ dev() { ( cd "$SETTINGS_ROOT" && bun src/cli/main.ts "$@" ); }
 alias update='dev update'
 alias cleanup='dev cleanup'
 alias uad='dev uad'
+alias dsh='dev dsh'
+alias dsh-stop='dev dsh stop'

@@ -38,6 +38,7 @@ test("the profile hook is only added once and skipped when bashrc is sourced", (
 
 test("only the retired command links are removed", () => {
   expect(isRetiredLink("update-system", "/repo/device/fedora-laptop/scripts/update-system.py")).toBe(true)
-  expect(isRetiredLink("start-dsh", "/repo/device/fedora-laptop/scripts/start-dsh.sh")).toBe(false)
+  expect(isRetiredLink("start-dsh", "/repo/device/fedora-laptop/scripts/start-dsh.sh")).toBe(true)
+  expect(isRetiredLink("custom-tool", "/repo/device/fedora-laptop/scripts/custom-tool.sh")).toBe(false)
   expect(isRetiredLink("launch-uad", "/repo/src/cli/main.ts")).toBe(false)
 })
