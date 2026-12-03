@@ -80,8 +80,8 @@ function boxVerb(name: "inbox" | "outbox", directory: string): Verb {
   const actions = name === "inbox" ? "list|show|ack" : "list|show|ack|put|source"
   return {
     name,
-    usage: `${name} ${actions}${name === "outbox" ? " --to <id> --subject <slug> [--kind k] [--ref r] [--body text] | source [name]" : " [name]"}`, 
-    mutates: "no",
+    usage: `${name} ${actions}${name === "outbox" ? " --to <id> --subject <slug> [--kind k] [--ref r] [--body text] | source [name]" : " [name]"}`,
+    mutates: "repo",
     run: async (ctx) => {
       const [action, wanted] = ctx.args.positional
       if (action === "list") return list(ctx, name, directory)

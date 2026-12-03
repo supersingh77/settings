@@ -76,6 +76,12 @@ describe("web client parity", () => {
     }
   })
 
+  test("verbs that write to mail/ are declared as mutating so the queue serializes them", () => {
+    for (const name of ["inbox", "outbox"]) {
+      expect(verbs.find((verb) => verb.name === name)?.mutates).toBe("repo")
+    }
+  })
+
   test("write verbs run through the queue and report their errors", async () => {
     const results = await Promise.all([runArgv(root, ["inbox", "list", "--json"]), runArgv(root, ["want", "rm", "x:y", "--device", "desktop", "--json"])])
     expect(results[1]?.code).toBe(3)
