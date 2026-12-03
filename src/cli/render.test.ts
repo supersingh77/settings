@@ -4,9 +4,9 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { realEnv } from "../runtime/env"
 import type { Delta } from "../core/plan"
-import type { Restore } from "./contract"
+import type { Describe, Restore } from "./contract"
 import type { Io } from "./ctx"
-import { renderMailSource } from "./render"
+import { renderDescribe, renderMailSource } from "./render"
 import {
   renderCapture,
   renderDrift,
@@ -68,6 +68,21 @@ test("mic and levels measurements are in the data and render without a host", ()
   const row = { file: "a.wav", snrDb: 35, noiseDb: -60, voiceDb: -25, peakDb: -8, lufs: -20, lra: 5, bodyDb: -30, midDb: -28, highDb: -35 }
   expect(renderLevels({ files: ["a.wav"], rows: [row] })).toContain("a.wav  snr=35.0 dB  noise=-60.0 dB")
   expect(renderLevels({ files: [], dryRun: true, argvs: [["a", "b"], ["c"]] })).toBe("a b\nc")
+})
+
+test("describe names the environment its payload carries", () => {
+  const data: Describe = {
+    verbs: [],
+    flags: {},
+    env: { DEV_POLICY: "open" },
+    exit: {},
+    devices: [],
+    facets: [],
+    lint: {},
+    scanned: [],
+    schemas: {},
+  }
+  expect(renderDescribe(data)).toContain("use --json for flags, exit codes, environment and schemas")
 })
 
 const io = (out: string[], err: string[]): Io => ({
