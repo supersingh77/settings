@@ -28,15 +28,9 @@ Every *explicit* handler launch works. Only **default-verb resolution** fails, a
 
 The OS reports **26300.9457** while the shell binaries are on the 26100 servicing line. That is the shipped configuration, not file damage: the original ISO's `install.wim` contains exactly what is installed, and DISM reports the image itself as 26300 / build 9457. This is an enablement-style release, so `26100.x` file versions are normal here.
 
-| File | In the ISO | Installed |
-|---|---|---|
-| `explorer.exe` | 10.0.26100.8117 | 10.0.26100.8117 |
-| `OpenWith.exe` | 10.0.26100.8117 | 10.0.26100.8117 |
-| `ShellHost.exe`, `twinui.pcshell.dll` | 10.0.26100.9278 | 10.0.26100.9278 |
-| `shell32.dll` | 10.0.26100.9278 | 10.0.26100.9278 |
-| `ntoskrnl.exe` | 10.0.26100.9457 | 10.0.26100.9457 |
+`explorer.exe`, `OpenWith.exe`, `ShellHost.exe`, `twinui.pcshell.dll`, `shell32.dll` and `ntoskrnl.exe` have identical file versions in the ISO and on disk.
 
-Every shell package the picker depends on is present — `MicrosoftWindows.Client.CBS 1000.26100.360.0`, `Microsoft.Windows.Client.Core 1000.26100.133.0`, `Microsoft.UI.Xaml.CBS 9.2603.18001.0`, `ShellExperienceHost 10.0.26100.8115`, `StartMenuExperienceHost 10.0.26100.4768` — and none is provisioned offline. Re-registering all five changed nothing, so the fault is runtime state, not a missing or stale registration.
+Every shell package the picker depends on is present (`state list desktop --facet appx` shows their versions) and none is provisioned offline. Re-registering all five changed nothing, so the fault is runtime state, not a missing or stale registration.
 
 ## The association data is equivalent, so the resolver is at fault
 

@@ -25,7 +25,7 @@ export const ruleDocs: Record<string, string> = {
   layers: "core and facets stay pure; layers import only downward",
   limits: "Source files stay small, LF only, markdown only where allowed",
   data: "Device state, tasks and recipes parse and stay canonical",
-  notes: "Notes carry front matter and refs that resolve",
+  notes: "Notes carry front matter, resolving refs and links, and no stamps, byte counts or state-store values",
   "facet-files": "Every facet has its parser, probe and fixtures",
   "web-parity": "The web UI reaches the CLI only through POST /api/run",
 }

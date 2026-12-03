@@ -70,3 +70,16 @@ test("facet files must be registered and have fixtures", () => {
   expect(rulesOf([facet, file("src/facets/index.ts", ""), ...fixtures])).toEqual(["facet-files"])
   expect(rulesOf([facet, index])).toEqual(["facet-files", "facet-files"])
 })
+
+test("notes may not carry broken links, stamps, byte counts or values from the state store", () => {
+  const body = (text: string) => file("notes/n.md", `---\nrefs: toy:a\n---\n\n${text}\n`)
+  const observed = file("data/devices/d1/state/toy.jsonl", '{"id":"toy:a","a":{"kind":"stable"},"o":{"note":"x","version":"33.0.3"}}\n')
+  const target = file("src/x.ts", "")
+  const check = (text: string) => rulesOf([device, observed, target, body(text)])
+  expect(check("see [code](../src/x.ts#L1) and [web](https://example.com)")).toEqual([])
+  expect(check("see [code](../src/gone.ts)")).toEqual(["notes"])
+  expect(check("Updated: 2026-11-23")).toEqual(["notes"])
+  expect(check("reads 4293918720 bytes")).toEqual(["notes"])
+  expect(check("runs 33.0.3 today")).toEqual(["notes"])
+  expect(check("runs 33.0.31 today, kind stable, x")).toEqual([])
+})
