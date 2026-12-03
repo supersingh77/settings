@@ -1,10 +1,8 @@
 import { hostname } from "node:os"
 import { realEnv } from "../runtime/env"
-import type { Io } from "./ctx"
+import type { ApiResult, Io } from "./ctx"
 import { run } from "./run"
 import { verbs } from "./verbs"
-
-export type RunResult = { code: number; data: unknown; out: string; err: string }
 
 let queue: Promise<unknown> = Promise.resolve()
 
@@ -22,7 +20,7 @@ function writes(argv: readonly string[]): boolean {
   return verb !== undefined && verb.mutates !== "no"
 }
 
-async function execute(root: string, argv: readonly string[]): Promise<RunResult> {
+async function execute(root: string, argv: readonly string[]): Promise<ApiResult> {
   const out: string[] = []
   const err: string[] = []
   const io: Io = {
@@ -37,7 +35,7 @@ async function execute(root: string, argv: readonly string[]): Promise<RunResult
   return { code, data: argv.includes("--json") ? parseJson(text) : undefined, out: text, err: err.join("\n") }
 }
 
-export function runArgv(root: string, argv: readonly string[]): Promise<RunResult> {
+export function runArgv(root: string, argv: readonly string[]): Promise<ApiResult> {
   if (!writes(argv)) return execute(root, argv)
   const next = queue.then(() => execute(root, argv))
   queue = next.catch(() => undefined)

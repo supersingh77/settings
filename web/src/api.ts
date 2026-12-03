@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react"
-import type { VerbInfo } from "../../src/cli/ctx"
+import type { ApiResult, VerbInfo } from "../../src/cli/ctx"
 import type { FixtureRef, Note, NoteSummary } from "../../src/core/browse"
 import type { Device, Item, MessageHead, Scalar, Task } from "../../src/core/types"
 import { verbs, type Box, type OnlyFilter } from "./verbs"
 
-export type { Box, Device, Item, Note, NoteSummary, OnlyFilter, Scalar, Task, VerbInfo }
+export type { ApiResult, Box, Device, Item, Note, NoteSummary, OnlyFilter, Scalar, Task, VerbInfo }
 
 export type Describe = {
   verbs: VerbInfo[]
@@ -22,15 +22,14 @@ export type FixtureSummary = Omit<FixtureRef, "golden">
 export type Fixture = FixtureSummary & { raw: string; golden: string }
 export type Mail = { name: string; id?: string; from?: string; to?: string; kind?: string; refs?: string[] }
 export type MailShow = { name: string; text: string; head?: MessageHead; body?: string }
-export type RunResult = { code: number; data?: unknown; out: string; err: string }
 
-async function post(argv: string[]): Promise<RunResult> {
+async function post(argv: string[]): Promise<ApiResult> {
   const response = await fetch("/api/run", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ argv }),
   })
-  const body = (await response.json()) as RunResult & { error?: string }
+  const body = (await response.json()) as ApiResult & { error?: string }
   if (!response.ok) return { code: 5, out: "", err: body.error ?? response.statusText }
   return body
 }

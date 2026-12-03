@@ -1,4 +1,4 @@
-import type { Env, Repo } from "../core/facet"
+import type { Env, Repo, RunResult } from "../core/facet"
 import type { Args } from "./args"
 
 export type Io = {
@@ -25,5 +25,7 @@ export type Ctx = {
 }
 
 export type Outcome = { code: number; data: unknown; text: string }
+
+export type ApiResult = RunResult & { data?: unknown }
 
 export type Verb = VerbInfo & { run: (ctx: Ctx) => Promise<Outcome> }

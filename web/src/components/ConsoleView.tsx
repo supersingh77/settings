@@ -1,6 +1,6 @@
 import { Play } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import { api, type Describe, type RunResult } from "../api"
+import { api, type ApiResult, type Describe } from "../api"
 import { verbBindings } from "../verbs"
 import { Card, Heading, Pre, Segmented, Th, primaryButton } from "./ui"
 
@@ -27,7 +27,7 @@ function exitColor(code: number): string {
 
 export function ConsoleView({ describe, initial }: { describe: Describe; initial?: string[] }) {
   const [line, setLine] = useState(initial ? initial.join(" ") : "describe --json")
-  const [result, setResult] = useState<RunResult | undefined>()
+  const [result, setResult] = useState<ApiResult | undefined>()
   const [mode, setMode] = useState<"text" | "json">("text")
   const [busy, setBusy] = useState(false)
   const started = useRef(false)

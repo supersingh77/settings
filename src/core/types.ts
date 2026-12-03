@@ -34,15 +34,7 @@ export const Device = z.strictObject({
 })
 export type Device = z.infer<typeof Device>
 
-export const Task = z.strictObject({
-  id: Name,
-  group: z.enum(["update", "cleanup"]),
-  argv: z.array(z.string()).min(1),
-  needs: Needs.optional(),
-  destructive: z.boolean(),
-})
-export const Tasks = z.array(Task)
-export type Task = z.infer<typeof Task>
+export const TaskGroup = z.enum(["update", "cleanup"])
 
 export const TaskStep = z.strictObject({
   id: Name,
@@ -51,9 +43,13 @@ export const TaskStep = z.strictObject({
   destructive: z.boolean(),
 })
 
+export const Task = TaskStep.extend({ group: TaskGroup })
+export const Tasks = z.array(Task)
+export type Task = z.infer<typeof Task>
+
 export const TaskPlan = z.strictObject({
   device: Name,
-  group: z.enum(["update", "cleanup"]),
+  group: TaskGroup,
   steps: z.array(TaskStep),
 })
 export type TaskPlan = z.infer<typeof TaskPlan>
