@@ -61,6 +61,14 @@ test("usage errors exit 2 and --json reports them as one document", async () => 
   expect(JSON.parse(out[0] ?? "").code).toBe(2)
 })
 
+test("a malformed command reports the verb's own usage line", async () => {
+  for (const name of ["fixtures", "want", "outbox", "devices"]) {
+    err.length = 0
+    expect(await exec(dir, name, "bogus")).toBe(2)
+    expect(err.at(-1)).toBe(`usage: ${verbs.find((verb) => verb.name === name)?.usage}`)
+  }
+})
+
 test("media mix dry-run accepts repeated track gains and previews the command", async () => {
   expect(await exec(dir, "media", "mix", "clip.mkv", "--track", "0=-5", "--track", "1=2", "--offset", "1=-62", "--drift", "1=5", "--dry-run")).toBe(0)
   expect(out[0]).toContain("[0:a:0]volume=-5dB")

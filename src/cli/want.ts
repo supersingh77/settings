@@ -1,4 +1,4 @@
-import { Exit, PreconditionError, UsageError } from "../core/errors"
+import { Exit, PreconditionError, UsageError, WrongForm } from "../core/errors"
 import { formatJsonl, parseJsonl } from "../core/store"
 import { Item, type Scalar } from "../core/types"
 import { statePath } from "../core/pipeline"
@@ -27,7 +27,7 @@ const want: Verb = {
   mutates: "repo",
   run: async (ctx): Promise<Outcome> => {
     const [action, id] = ctx.args.positional
-    if ((action !== "add" && action !== "rm") || !id) throw new UsageError("usage: want add|rm <id>")
+    if ((action !== "add" && action !== "rm") || !id) throw new WrongForm()
     const device = await deviceOf(ctx, [])
     const asked = ctx.args.values.facet ?? []
     const facets = asked.length > 0 ? asked : device.facets

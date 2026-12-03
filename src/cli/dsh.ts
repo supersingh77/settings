@@ -1,7 +1,7 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { homedir } from "node:os"
 import { join } from "node:path"
-import { Exit, UsageError } from "../core/errors"
+import { Exit, WrongForm } from "../core/errors"
 import type { Ctx, Outcome, Verb } from "./ctx"
 
 const URL = "http://127.0.0.1:3080/"
@@ -65,10 +65,10 @@ const dsh: Verb = {
   mutates: "host",
   run: async (ctx): Promise<Outcome> => {
     const sub = ctx.args.positional[0] ?? "start"
-    if (ctx.args.positional.length > 1) throw new UsageError(dsh.usage)
+    if (ctx.args.positional.length > 1) throw new WrongForm()
     if (sub === "start") return start(ctx)
     if (sub === "stop") return stop(ctx)
-    throw new UsageError(dsh.usage)
+    throw new WrongForm()
   },
 }
 

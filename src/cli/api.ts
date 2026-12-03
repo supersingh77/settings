@@ -1,8 +1,9 @@
 import { hostname } from "node:os"
 import { realEnv } from "../runtime/env"
 import type { ApiResult, Io } from "./ctx"
+import { parseArgs, verbName } from "./args"
 import { run } from "./run"
-import { verbs } from "./verbs"
+import { verbNamed } from "./verbs"
 
 let queue: Promise<unknown> = Promise.resolve()
 
@@ -14,10 +15,13 @@ function parseJson(text: string): unknown {
   }
 }
 
-function writes(argv: readonly string[]): boolean {
-  const name = argv.find((word) => !word.startsWith("-"))
-  const verb = verbs.find((candidate) => candidate.name === name)
-  return verb !== undefined && verb.mutates !== "no"
+export function writes(argv: readonly string[]): boolean {
+  try {
+    const verb = verbNamed(verbName(parseArgs(argv)))
+    return verb !== undefined && verb.mutates !== "no"
+  } catch {
+    return false
+  }
 }
 
 async function execute(root: string, argv: readonly string[]): Promise<ApiResult> {

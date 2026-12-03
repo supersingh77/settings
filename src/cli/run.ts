@@ -1,9 +1,9 @@
-import { DevError, Exit, UsageError } from "../core/errors"
+import { DevError, Exit, UsageError, WrongForm } from "../core/errors"
 import type { Env } from "../core/facet"
 import { loadRepo } from "../runtime/recipes"
-import { parseArgs } from "./args"
+import { parseArgs, verbName } from "./args"
 import type { Io, Outcome } from "./ctx"
-import { verbs } from "./verbs"
+import { catalog, verbNamed } from "./verbs"
 
 export type Policy = "open" | "web"
 
@@ -22,15 +22,16 @@ export async function run(argv: readonly string[], deps: Deps): Promise<number> 
   const json = argv.includes("--json")
   try {
     const args = parseArgs(argv)
-    const name = args.help || args.verb === undefined ? "describe" : args.verb
-    const verb = verbs.find((candidate) => candidate.name === name)
+    const name = verbName(args)
+    const verb = verbNamed(name)
     if (!verb) throw new UsageError(`unknown verb ${name}`)
     if (deps.policy === "web" && verb.mutates === "host" && !args.dryRun) {
       throw new UsageError(`${verb.name} changes the host; this front end only runs it with --dry-run`)
     }
-    const catalog = verbs.map(({ name: verbName, usage, mutates }) => ({ name: verbName, usage, mutates }))
     const repo = await loadRepo(deps.root)
-    const outcome = await verb.run({ root: deps.root, args, io: deps.io, env: deps.env, repo, catalog })
+    const outcome = await verb.run({ root: deps.root, args, io: deps.io, env: deps.env, repo, catalog }).catch((error: unknown) => {
+      throw error instanceof WrongForm ? new UsageError(`usage: ${verb.usage}`) : error
+    })
     emit(outcome, json, deps.io)
     return outcome.code
   } catch (error) {

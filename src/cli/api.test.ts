@@ -3,7 +3,7 @@ import { readdir, readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { verbs as client } from "../../web/src/verbs"
 import { findRoot } from "../runtime/files"
-import { runArgv } from "./api"
+import { runArgv, writes as changesFiles } from "./api"
 import { parseArgs } from "./args"
 import { verbs } from "./verbs"
 
@@ -71,6 +71,14 @@ describe("web client parity", () => {
     for (const name of ["inbox", "outbox"]) {
       expect(verbs.find((verb) => verb.name === name)?.mutates).toBe("repo")
     }
+  })
+
+  test("the queue finds the verb the way run() does, flags first or last", () => {
+    expect(changesFiles(["--device", "desktop", "want", "rm", "x"])).toBe(true)
+    expect(changesFiles(["inbox", "list"])).toBe(true)
+    expect(changesFiles(["--help", "drift"])).toBe(false)
+    expect(changesFiles(["check", "--json"])).toBe(false)
+    expect(changesFiles(["want", "--bogus"])).toBe(false)
   })
 
   test("write verbs run through the queue and report their errors", async () => {

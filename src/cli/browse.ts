@@ -1,5 +1,5 @@
 import { filterItems, itemLine, matchesNote, summarizeNote, type Note, type Only } from "../core/browse"
-import { Exit, PreconditionError, UsageError } from "../core/errors"
+import { Exit, PreconditionError, UsageError, WrongForm } from "../core/errors"
 import { parseJsonl } from "../core/store"
 import type { Device, Item } from "../core/types"
 import { listDevices, listFiles, loadTasks } from "../runtime/files"
@@ -31,7 +31,7 @@ async function devicesRun(ctx: Ctx): Promise<Outcome> {
     const text = rows.map((row) => `${row.device.id}  ${row.device.platform}  ${row.device.facets.length} facets`).join("\n")
     return { code: Exit.ok, data: { devices: rows }, text }
   }
-  if (action !== "show") throw new UsageError("usage: devices list | show <id>")
+  if (action !== "show") throw new WrongForm()
   const device = await deviceNamed(ctx, id)
   const tasks = await loadTasks(ctx.root, device.id)
   const tally = await counts(ctx, device)
@@ -43,7 +43,7 @@ async function stateRun(ctx: Ctx): Promise<Outcome> {
   const [action, id] = ctx.args.positional
   const facet = ctx.args.values.facet?.[0]
   const only = ctx.args.values.only?.[0]
-  if (action !== "list" || !facet) throw new UsageError("usage: state list <device> --facet <name> [--query text] [--only asserted|observed]")
+  if (action !== "list" || !facet) throw new WrongForm()
   if (only !== undefined && only !== "asserted" && only !== "observed") throw new UsageError("--only is asserted or observed")
   const device = await deviceNamed(ctx, id)
   if (!device.facets.includes(facet)) throw new UsageError(`${device.id} does not use facet ${facet}`)
@@ -59,7 +59,7 @@ async function recipesRun(ctx: Ctx): Promise<Outcome> {
     return { code: Exit.ok, data: { recipes: ids }, text: ids.join("\n") }
   }
   const recipe = ctx.repo.recipes.find((entry) => entry.id === id)
-  if (action !== "show" || !recipe) throw new UsageError("usage: recipes list | show <id>")
+  if (action !== "show" || !recipe) throw new WrongForm()
   return { code: Exit.ok, data: { recipe }, text: JSON.stringify(recipe, null, 2) }
 }
 
@@ -77,7 +77,7 @@ async function notesRun(ctx: Ctx): Promise<Outcome> {
     return { code: Exit.ok, data: { notes: summaries }, text: summaries.map((note) => `${note.path}  ${note.title}`).join("\n") }
   }
   const hits = notes.filter((note) => note.path === wanted || note.path === `notes/${wanted}`)
-  if (action !== "show" || hits.length !== 1 || !hits[0]) throw new UsageError("usage: notes list [--query text] | show <path>")
+  if (action !== "show" || hits.length !== 1 || !hits[0]) throw new WrongForm()
   return { code: Exit.ok, data: { note: hits[0] }, text: hits[0].body }
 }
 

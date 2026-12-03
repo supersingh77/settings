@@ -1,7 +1,7 @@
 import { boxVerbs } from "./boxes"
 import { browseVerbs } from "./browse"
 import { checkVerbs } from "./check"
-import type { Verb } from "./ctx"
+import type { Verb, VerbInfo } from "./ctx"
 import { describeVerbs } from "./describe"
 import { dshVerbs } from "./dsh"
 import { fixtureVerbs } from "./fixtures"
@@ -26,3 +26,9 @@ export const verbs: Verb[] = [
   ...boxVerbs,
   ...browseVerbs,
 ]
+
+export const catalog: VerbInfo[] = verbs.map(({ name, usage, mutates }) => ({ name, usage, mutates }))
+
+export function verbNamed(name: string): Verb | undefined {
+  return verbs.find((verb) => verb.name === name)
+}

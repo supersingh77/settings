@@ -1,6 +1,6 @@
 import { mkdir } from "node:fs/promises"
 import { basename, join } from "node:path"
-import { Exit, PreconditionError, UsageError } from "../core/errors"
+import { Exit, PreconditionError, UsageError, WrongForm } from "../core/errors"
 import { archiveName } from "../core/export"
 import { formatMessage, messageId, parseMessage } from "../core/message"
 import { MessageHead } from "../core/types"
@@ -8,7 +8,7 @@ import { listBox, readBox, removeFromBox, writeToBox } from "../runtime/files"
 import type { Ctx, Outcome, Verb } from "./ctx"
 
 async function resolveName(ctx: Ctx, directory: string, wanted: string | undefined): Promise<string> {
-  if (!wanted) throw new UsageError("usage: show|ack <name>")
+  if (!wanted) throw new WrongForm()
   const names = await listBox(ctx.root, directory)
   const hits = names.filter((name) => name === wanted || name.replace(/\.[^.]+$/, "") === wanted)
   if (hits.length !== 1 || !hits[0]) throw new PreconditionError(`${wanted}: ${hits.length} matches in ${directory}/`)
@@ -98,7 +98,7 @@ function boxVerb(name: "inbox" | "outbox", directory: string): Verb {
         await removeFromBox(ctx.root, directory, resolved)
         return { code: Exit.ok, data: { acked: resolved }, text: `removed ${directory}/${resolved}` }
       }
-      throw new UsageError(`usage: ${name} ${actions}`)
+      throw new WrongForm()
     },
   }
 }

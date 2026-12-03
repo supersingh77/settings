@@ -1,5 +1,5 @@
 import { pairFixtures } from "../core/browse"
-import { Exit, PreconditionError, UsageError } from "../core/errors"
+import { Exit, PreconditionError, WrongForm } from "../core/errors"
 import { formatJsonl } from "../core/store"
 import { facets } from "../facets"
 import { listFiles } from "../runtime/files"
@@ -47,7 +47,7 @@ const fixtures: Verb = {
     if (action === "update") return update(ctx)
     if (action === "list") return list(ctx)
     if (action === "show") return show(ctx)
-    throw new UsageError("usage: fixtures update | list | show <platform/facet/name>")
+    throw new WrongForm()
   },
 }
 

@@ -1,13 +1,11 @@
 import { readdir, stat, unlink, writeFile } from "node:fs/promises"
 import { join as joinPath, resolve } from "node:path"
-import { Exit, PreconditionError, UsageError } from "../core/errors"
+import { Exit, PreconditionError, UsageError, WrongForm } from "../core/errors"
 import type { RunResult } from "../core/facet"
 import * as audio from "../core/audio"
 import * as mediaModule from "../core/media"
 import { ffmpegArgv, isWindows } from "../runtime/media"
 import type { Ctx, Outcome, Verb } from "./ctx"
-
-const USAGE = "media extract <video> [output] | remux <video> <audio> [output] | join <first> <second> [output] | denoise <video> [output] | mix <video> [output] --track <index>=<gain-db>... [--offset <index>=<ms>] [--drift <index>=<ppm>] | mic [--seconds N] | levels <file|folder>"
 
 const NOISE_SECONDS = 5
 const VOICE_START = 5
@@ -141,7 +139,7 @@ async function levels(ctx: Ctx, target: string): Promise<Outcome> {
 
 const media: Verb = {
   name: "media",
-  usage: USAGE,
+  usage: "media extract <video> [output] | remux <video> <audio> [output] | join <first> <second> [output] | denoise <video> [output] | mix <video> [output] --track <index>=<gain-db>... [--offset <index>=<ms>] [--drift <index>=<ppm>] | mic [--seconds N] | levels <file|folder>",
   mutates: "host",
   run: async (ctx): Promise<Outcome> => {
     const [action, ...rest] = ctx.args.positional
@@ -159,7 +157,7 @@ const media: Verb = {
     }
     if (action === "mic") return mic(ctx)
     if (action === "levels" && rest[0]) return levels(ctx, rest[0])
-    throw new UsageError(USAGE)
+    throw new WrongForm()
   },
 }
 

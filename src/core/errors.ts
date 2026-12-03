@@ -22,6 +22,12 @@ export class UsageError extends DevError {
   }
 }
 
+export class WrongForm extends UsageError {
+  constructor() {
+    super("")
+  }
+}
+
 export class InputError extends DevError {
   constructor(message: string) {
     super(message, Exit.usage)

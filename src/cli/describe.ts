@@ -6,6 +6,7 @@ import { Device, Item, MessageHead, Plan, Task, TaskPlan } from "../core/types"
 import { facets } from "../facets"
 import { listDevices } from "../runtime/files"
 import type { Verb } from "./ctx"
+import { flagDocs } from "./flags"
 
 const EXIT_CODES = {
   0: "ran, nothing to report",
@@ -16,19 +17,6 @@ const EXIT_CODES = {
   5: "internal error",
 }
 
-const FLAGS = {
-  "--json": "one JSON document on stdout, human text on stderr",
-  "--dry-run": "probe and plan, never execute or write",
-  "--strict": "count observed values as drift",
-  "--yes": "allow destructive steps",
-  "--facet": "narrow to a facet, repeatable",
-  "--device": "choose a device instead of matching the hostname",
-  "--query": "filter a listing by text",
-  "--only": "state list: asserted or observed",
-  "--platform": "fixtures list: windows, linux or android",
-  "--rule": "check: report one lint rule or group only",
-}
-
 const describe: Verb = {
   name: "describe",
   usage: "describe [--json]",
@@ -37,7 +25,7 @@ const describe: Verb = {
     const devices = await listDevices(ctx.root)
     const data = {
       verbs: ctx.catalog,
-      flags: FLAGS,
+      flags: flagDocs(),
       exit: EXIT_CODES,
       devices: devices.map((device) => ({ id: device.id, platform: device.platform, facets: device.facets })),
       facets: facets.map((facet) => ({ platform: facet.platform, name: facet.name })),
