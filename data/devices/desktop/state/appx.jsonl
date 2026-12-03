@@ -4,6 +4,8 @@
 {"id":"appx:E2A4F912-2574-4A75-9BB0-0D023378592B","a":{},"o":{"version":"10.0.19640.1000"}}
 {"id":"appx:F46D4000-FD22-4DB4-AC8E-4E1DDDE828FE","a":{},"o":{"version":"10.0.26100.1"}}
 {"id":"appx:Files","a":{},"o":{"version":"4.3.0.0"}}
+{"id":"appx:KimiShareTarget","a":{},"o":{"version":"3.2.29.0"}}
+{"id":"appx:LocalSend.App","a":{},"o":{"version":"1.19.0.0"}}
 {"id":"appx:Microsoft.AAD.BrokerPlugin","a":{},"o":{"version":"1000.19580.1000.2"}}
 {"id":"appx:Microsoft.AV1VideoExtension","a":{},"o":{"version":"2.0.35.0"}}
 {"id":"appx:Microsoft.AVCEncoderVideoExtension","a":{},"o":{"version":"1.1.57.0"}}
@@ -34,7 +36,7 @@
 {"id":"appx:Microsoft.VCLibs.140.00.UWPDesktop","a":{},"o":{"version":"14.0.33728.0"}}
 {"id":"appx:Microsoft.VP9VideoExtensions","a":{},"o":{"version":"1.2.20.0"}}
 {"id":"appx:Microsoft.WebMediaExtensions","a":{},"o":{"version":"2.1.51.0"}}
-{"id":"appx:Microsoft.WebpImageExtension","a":{},"o":{"version":"1.2.31.0"}}
+{"id":"appx:Microsoft.WebpImageExtension","a":{},"o":{"version":"1.2.47.0"}}
 {"id":"appx:Microsoft.Win32WebViewHost","a":{},"o":{"version":"10.0.26100.1"}}
 {"id":"appx:Microsoft.Windows.AssignedAccessLockApp","a":{},"o":{"version":"1000.25128.1000.0"}}
 {"id":"appx:Microsoft.Windows.AugLoop.CBS","a":{},"o":{"version":"1.1126.2131.0"}}
@@ -60,15 +62,15 @@
 {"id":"appx:Microsoft.WindowsStore","a":{},"o":{"version":"22610.1401.10.0"}}
 {"id":"appx:Microsoft.WindowsTerminal","a":{},"o":{"version":"1.25.3131.0"}}
 {"id":"appx:Microsoft.Winget.Fonts.Source","a":{},"o":{"version":"2025.1016.311.49"}}
-{"id":"appx:Microsoft.Winget.Source","a":{},"o":{"version":"2026.1124.2208.28"}}
+{"id":"appx:Microsoft.Winget.Source","a":{},"o":{"version":"2026.1203.1724.42"}}
 {"id":"appx:Microsoft.Xbox.TCUI","a":{},"o":{"version":"1.24.10001.0"}}
 {"id":"appx:Microsoft.XboxGameCallableUI","a":{},"o":{"version":"1000.25128.1000.0"}}
 {"id":"appx:Microsoft.XboxGamingOverlay","a":{},"o":{"version":"7.326.11042.0"}}
 {"id":"appx:Microsoft.XboxIdentityProvider","a":{},"o":{"version":"12.130.16001.0"}}
 {"id":"appx:Microsoft.XboxSpeechToTextOverlay","a":{},"o":{"version":"1.123.11001.0"}}
-{"id":"appx:Microsoft.YourPhone","a":{},"o":{"version":"0.26101.118.0"}}
-{"id":"appx:MicrosoftCorporationII.WinAppRuntime.Main.2","a":{},"o":{"version":"2.6.5.0"}}
-{"id":"appx:MicrosoftCorporationII.WinAppRuntime.Singleton","a":{},"o":{"version":"8002.6.5.0"}}
+{"id":"appx:Microsoft.YourPhone","a":{},"o":{"version":"0.26102.184.0"}}
+{"id":"appx:MicrosoftCorporationII.WinAppRuntime.Main.2","a":{},"o":{"version":"2.7.0.0"}}
+{"id":"appx:MicrosoftCorporationII.WinAppRuntime.Singleton","a":{},"o":{"version":"8002.7.0.0"}}
 {"id":"appx:MicrosoftWindows.61869720.Voiess","a":{},"o":{"version":"1000.26100.9278.0"}}
 {"id":"appx:MicrosoftWindows.61869721.Livtop","a":{},"o":{"version":"1000.26100.9278.0"}}
 {"id":"appx:MicrosoftWindows.61869722.Speion","a":{},"o":{"version":"1000.26100.9278.0"}}
@@ -81,7 +83,7 @@
 {"id":"appx:MicrosoftWindows.CrossDevice","a":{},"o":{"version":"0.26101.77.0"}}
 {"id":"appx:MicrosoftWindows.UndockedDevKit","a":{},"o":{"version":"10.0.26100.1"}}
 {"id":"appx:NotepadPlusPlus","a":{},"o":{"version":"1.0.0.0"}}
-{"id":"appx:OpenAI.Codex","a":{},"o":{"version":"26.1120.5083.0"}}
+{"id":"appx:OpenAI.Codex","a":{},"o":{"version":"26.1123.12889.0"}}
 {"id":"appx:OpenAI.CodexPrimaryRuntime.v26-1123-915-0","a":{},"o":{"version":"26.1123.915.0"}}
 {"id":"appx:RealtekSemiconductorCorp.RealtekAudioControl","a":{},"o":{"version":"1.1.137.0"}}
 {"id":"appx:Windows.CBSPreview","a":{},"o":{"version":"10.0.19580.1000"}}
