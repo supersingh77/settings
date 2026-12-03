@@ -1,6 +1,7 @@
 import { Exit } from "../core/errors"
 import { lint } from "../core/lint"
 import { loadSources } from "../runtime/files"
+import type { CheckReport } from "./contract"
 import type { Verb } from "./ctx"
 
 const check: Verb = {
@@ -14,7 +15,8 @@ const check: Verb = {
     const text = violations.length
       ? violations.map((v) => `${v.path}:${v.line} ${v.rule}: ${v.message}`).join("\n")
       : `ok, ${files.length} files`
-    return { code: violations.length ? Exit.found : Exit.ok, data: { files: files.length, violations }, text }
+    const data: CheckReport = { files: files.length, violations }
+    return { code: violations.length ? Exit.found : Exit.ok, data, text }
   },
 }
 

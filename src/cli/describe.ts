@@ -5,6 +5,7 @@ import { Recipe } from "../core/recipe"
 import { Device, Item, MessageHead, Plan, Task, TaskPlan } from "../core/types"
 import { facets } from "../facets"
 import { listDevices } from "../runtime/files"
+import type { Describe } from "./contract"
 import type { Verb } from "./ctx"
 import { flagDocs } from "./flags"
 
@@ -23,7 +24,7 @@ const describe: Verb = {
   mutates: "no",
   run: async (ctx) => {
     const devices = await listDevices(ctx.root)
-    const data = {
+    const data: Describe = {
       verbs: ctx.catalog,
       flags: flagDocs(),
       exit: EXIT_CODES,

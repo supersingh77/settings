@@ -1,27 +1,10 @@
 import { useCallback, useEffect, useState } from "react"
-import type { ApiResult, VerbInfo } from "../../src/cli/ctx"
-import type { FixtureRef, Note, NoteSummary } from "../../src/core/browse"
-import type { Device, Item, MessageHead, Scalar, Task } from "../../src/core/types"
-import { verbs, type Box, type OnlyFilter } from "./verbs"
+import type { Box, Describe, DeviceDetail, MailShow, VerbData } from "../../src/cli/contract"
+import type { ApiResult } from "../../src/cli/ctx"
+import type { Scalar } from "../../src/core/types"
+import { verbs, type OnlyFilter } from "./verbs"
 
-export type { ApiResult, Box, Device, Item, Note, NoteSummary, OnlyFilter, Scalar, Task, VerbInfo }
-
-export type Describe = {
-  verbs: VerbInfo[]
-  flags: Record<string, string>
-  exit: Record<string, string>
-  devices: { id: string; platform: string; facets: string[] }[]
-  lint: Record<string, string>
-  scanned: string[]
-}
-export type Violation = { rule: string; group?: string; path: string; line: number; message: string }
-export type Check = { files: number; violations: Violation[] }
-export type DeviceDetail = { device: Device; tasks: Task[]; counts: Record<string, number> }
-export type StateList = { device: string; facet: string; total: number; items: Item[] }
-export type FixtureSummary = Omit<FixtureRef, "golden">
-export type Fixture = FixtureSummary & { raw: string; golden: string }
-export type Mail = { name: string; id?: string; from?: string; to?: string; kind?: string; refs?: string[] }
-export type MailShow = { name: string; text: string; head?: MessageHead; body?: string }
+export type { ApiResult, Box, Describe, DeviceDetail, MailShow, OnlyFilter }
 
 async function post(argv: string[]): Promise<ApiResult> {
   const response = await fetch("/api/run", {
@@ -45,19 +28,19 @@ async function call<T>(argv: string[], ok: number[] = [0]): Promise<T> {
 
 export const api = {
   run: post,
-  describe: () => call<Describe>(verbs.describe()),
-  check: () => call<Check>(verbs.check(), [0, 1]),
-  device: (id: string) => call<DeviceDetail>(verbs.device(id)),
+  describe: () => call<VerbData["describe"]>(verbs.describe()),
+  check: () => call<VerbData["check"]>(verbs.check(), [0, 1]),
+  device: (id: string) => call<VerbData["devices show"]>(verbs.device(id)),
   state: (device: string, facet: string, query: string, only: OnlyFilter) =>
-    call<StateList>(verbs.state(device, facet, query, only)),
-  recipes: () => call<{ recipes: string[] }>(verbs.recipes()),
-  recipe: (id: string) => call<{ recipe: Record<string, unknown> }>(verbs.recipe(id)),
-  fixtures: (platform: string) => call<{ fixtures: FixtureSummary[] }>(verbs.fixtures(platform)),
-  fixture: (key: string) => call<{ fixture: Fixture }>(verbs.fixture(key)),
-  notes: (query: string) => call<{ notes: NoteSummary[] }>(verbs.notes(query)),
-  note: (path: string) => call<{ note: Note }>(verbs.note(path)),
-  mail: (box: Box) => call<{ entries: Mail[] }>(verbs.mail.list(box)),
-  mailShow: (box: Box, name: string) => call<MailShow>(verbs.mail.show(box, name)),
+    call<VerbData["state list"]>(verbs.state(device, facet, query, only)),
+  recipes: () => call<VerbData["recipes list"]>(verbs.recipes()),
+  recipe: (id: string) => call<VerbData["recipes show"]>(verbs.recipe(id)),
+  fixtures: (platform: string) => call<VerbData["fixtures list"]>(verbs.fixtures(platform)),
+  fixture: (key: string) => call<VerbData["fixtures show"]>(verbs.fixture(key)),
+  notes: (query: string) => call<VerbData["notes list"]>(verbs.notes(query)),
+  note: (path: string) => call<VerbData["notes show"]>(verbs.note(path)),
+  mail: (box: Box) => call<VerbData["box list"]>(verbs.mail.list(box)),
+  mailShow: (box: Box, name: string) => call<VerbData["box show"]>(verbs.mail.show(box, name)),
 }
 
 export function useLoad<T>(load: () => Promise<T>) {

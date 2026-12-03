@@ -5,6 +5,7 @@ import { archiveName } from "../core/export"
 import { formatMessage, messageId, parseMessage } from "../core/message"
 import { MessageHead } from "../core/types"
 import { listBox, readBox, removeFromBox, writeToBox } from "../runtime/files"
+import type { Box, MailEntry, VerbData } from "./contract"
 import type { Ctx, Outcome, Verb } from "./ctx"
 
 async function resolveName(ctx: Ctx, directory: string, wanted: string | undefined): Promise<string> {
@@ -24,7 +25,7 @@ function tryParse(text: string, name: string): { head?: MessageHead; body?: stri
 }
 
 async function list(ctx: Ctx, label: string, directory: string): Promise<Outcome> {
-  const entries = []
+  const entries: MailEntry[] = []
   for (const name of await listBox(ctx.root, directory)) {
     if (!name.endsWith(".md")) {
       entries.push({ name, kind: "file" })
@@ -38,7 +39,8 @@ async function list(ctx: Ctx, label: string, directory: string): Promise<Outcome
     }
   }
   const text = entries.map((entry) => `${entry.name}  ${entry.kind}`).join("\n") || `${label} is empty`
-  return { code: Exit.ok, data: { entries }, text }
+  const data: VerbData["box list"] = { entries }
+  return { code: Exit.ok, data, text }
 }
 
 async function put(ctx: Ctx, directory: string): Promise<Outcome> {
@@ -76,7 +78,7 @@ async function source(ctx: Ctx, directory: string, wanted: string | undefined): 
   return { code: Exit.ok, data: { target }, text: `wrote ${target}` }
 }
 
-function boxVerb(name: "inbox" | "outbox", directory: string): Verb {
+function boxVerb(name: Box, directory: string): Verb {
   const actions = name === "inbox" ? "list|show|ack" : "list|show|ack|put|source"
   return {
     name,
@@ -91,7 +93,8 @@ function boxVerb(name: "inbox" | "outbox", directory: string): Verb {
         const resolved = await resolveName(ctx, directory, wanted)
         const text = await readBox(ctx.root, directory, resolved)
         const parsed = tryParse(text, resolved)
-        return { code: Exit.ok, data: { name: resolved, text, ...parsed }, text }
+        const data: VerbData["box show"] = { name: resolved, text, ...parsed }
+        return { code: Exit.ok, data, text }
       }
       if (action === "ack") {
         const resolved = await resolveName(ctx, directory, wanted)

@@ -1,5 +1,7 @@
-export type Box = "inbox" | "outbox"
-export type OnlyFilter = "all" | "asserted" | "observed"
+import type { Box } from "../../src/cli/contract"
+import type { Only } from "../../src/core/browse"
+
+export type OnlyFilter = Only | "all"
 
 const optional = (flag: string, value: string | undefined): string[] => (value ? [flag, value] : [])
 

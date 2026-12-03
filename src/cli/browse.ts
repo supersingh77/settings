@@ -3,6 +3,7 @@ import { Exit, PreconditionError, UsageError, WrongForm } from "../core/errors"
 import { parseJsonl } from "../core/store"
 import type { Device, Item } from "../core/types"
 import { listDevices, listFiles, loadTasks } from "../runtime/files"
+import type { DeviceDetail, StateListing, VerbData } from "./contract"
 import type { Ctx, Outcome, Verb } from "./ctx"
 
 async function deviceNamed(ctx: Ctx, id: string | undefined): Promise<Device> {
@@ -36,7 +37,8 @@ async function devicesRun(ctx: Ctx): Promise<Outcome> {
   const tasks = await loadTasks(ctx.root, device.id)
   const tally = await counts(ctx, device)
   const text = Object.entries(tally).map(([facet, count]) => `${facet}  ${count}`).join("\n")
-  return { code: Exit.ok, data: { device, tasks, counts: tally }, text }
+  const data: DeviceDetail = { device, tasks, counts: tally }
+  return { code: Exit.ok, data, text }
 }
 
 async function stateRun(ctx: Ctx): Promise<Outcome> {
@@ -49,18 +51,21 @@ async function stateRun(ctx: Ctx): Promise<Outcome> {
   if (!device.facets.includes(facet)) throw new UsageError(`${device.id} does not use facet ${facet}`)
   const all = await stored(ctx, device.id, facet)
   const items = filterItems(all, ctx.args.values.query?.[0] ?? "", only as Only | undefined)
-  return { code: Exit.ok, data: { device: device.id, facet, total: all.length, items }, text: items.map(itemLine).join("\n") }
+  const data: StateListing = { device: device.id, facet, total: all.length, items }
+  return { code: Exit.ok, data, text: items.map(itemLine).join("\n") }
 }
 
 async function recipesRun(ctx: Ctx): Promise<Outcome> {
   const [action = "list", id] = ctx.args.positional
   if (action === "list") {
     const ids = ctx.repo.recipes.map((recipe) => recipe.id)
-    return { code: Exit.ok, data: { recipes: ids }, text: ids.join("\n") }
+    const data: VerbData["recipes list"] = { recipes: ids }
+    return { code: Exit.ok, data, text: ids.join("\n") }
   }
   const recipe = ctx.repo.recipes.find((entry) => entry.id === id)
   if (action !== "show" || !recipe) throw new WrongForm()
-  return { code: Exit.ok, data: { recipe }, text: JSON.stringify(recipe, null, 2) }
+  const data: VerbData["recipes show"] = { recipe }
+  return { code: Exit.ok, data, text: JSON.stringify(recipe, null, 2) }
 }
 
 async function loadNotes(ctx: Ctx): Promise<Note[]> {
@@ -74,11 +79,13 @@ async function notesRun(ctx: Ctx): Promise<Outcome> {
   if (action === "list") {
     const shown = notes.filter((note) => matchesNote(note, ctx.args.values.query?.[0] ?? ""))
     const summaries = shown.map(({ path, title, refs }) => ({ path, title, refs }))
-    return { code: Exit.ok, data: { notes: summaries }, text: summaries.map((note) => `${note.path}  ${note.title}`).join("\n") }
+    const data: VerbData["notes list"] = { notes: summaries }
+    return { code: Exit.ok, data, text: summaries.map((note) => `${note.path}  ${note.title}`).join("\n") }
   }
   const hits = notes.filter((note) => note.path === wanted || note.path === `notes/${wanted}`)
   if (action !== "show" || hits.length !== 1 || !hits[0]) throw new WrongForm()
-  return { code: Exit.ok, data: { note: hits[0] }, text: hits[0].body }
+  const data: VerbData["notes show"] = { note: hits[0] }
+  return { code: Exit.ok, data, text: hits[0].body }
 }
 
 const read = (name: string, usage: string, run: Verb["run"]): Verb => ({ name, usage, mutates: "no", run })

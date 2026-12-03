@@ -3,6 +3,7 @@ import { Exit, PreconditionError, WrongForm } from "../core/errors"
 import { formatJsonl } from "../core/store"
 import { facets } from "../facets"
 import { listFiles } from "../runtime/files"
+import type { VerbData } from "./contract"
 import type { Ctx, Outcome, Verb } from "./ctx"
 
 async function update(ctx: Ctx): Promise<Outcome> {
@@ -25,7 +26,8 @@ async function list(ctx: Ctx): Promise<Outcome> {
   const platform = ctx.args.values.platform?.[0]
   const refs = pairFixtures(await listFiles(ctx.root, "data/fixtures")).filter((ref) => !platform || ref.platform === platform)
   const summaries = refs.map(({ platform: p, facet, name, path }) => ({ platform: p, facet, name, path }))
-  return { code: Exit.ok, data: { fixtures: summaries }, text: summaries.map((ref) => ref.path).join("\n") }
+  const data: VerbData["fixtures list"] = { fixtures: summaries }
+  return { code: Exit.ok, data, text: summaries.map((ref) => ref.path).join("\n") }
 }
 
 async function show(ctx: Ctx): Promise<Outcome> {
@@ -35,7 +37,8 @@ async function show(ctx: Ctx): Promise<Outcome> {
   if (!ref) throw new PreconditionError(`${wanted ?? ""}: no such fixture; use platform/facet/name`)
   const raw = (await ctx.env.read(ref.path)) ?? ""
   const golden = (await ctx.env.read(ref.golden)) ?? ""
-  return { code: Exit.ok, data: { fixture: { ...ref, raw, golden } }, text: raw }
+  const data: VerbData["fixtures show"] = { fixture: { ...ref, raw, golden } }
+  return { code: Exit.ok, data, text: raw }
 }
 
 const fixtures: Verb = {
