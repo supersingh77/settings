@@ -135,6 +135,7 @@ const media: Verb = {
   name: "media",
   usage: "media extract <video> [output] | remux <video> <audio> [output] | join <first> <second> [output] | denoise <video> [output] | mix <video> [output] --track <index>=<gain-db>... [--offset <index>=<ms>] [--drift <index>=<ppm>] | mic [--seconds N] | levels <file|folder>",
   mutates: "host",
+  readOnly: (args) => args.positional[0] === "levels" || args.positional[0] === "mic",
   run: async (ctx): Promise<Outcome> => {
     const [action, ...rest] = ctx.args.positional
     if (action === "extract" && rest[0]) return command(ctx, mediaModule.extractAudio(rest[0], rest[1]))

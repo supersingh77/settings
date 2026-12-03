@@ -1,6 +1,6 @@
 import { UsageError } from "../core/errors"
 import type { Args } from "./args"
-import type { VerbInfo } from "./ctx"
+import type { Verb } from "./ctx"
 
 export type Policy = "open" | "web" | "agent"
 
@@ -17,7 +17,7 @@ export function parsePolicy(value: string | undefined): Policy {
   throw new UsageError(`DEV_POLICY must be open, agent or web, got ${value === "" ? "an empty value" : value}`)
 }
 
-export function refusal(policy: Policy, verb: VerbInfo, args: Pick<Args, "dryRun">): string | undefined {
-  if (policy === "open" || verb.mutates !== "host" || args.dryRun) return undefined
+export function refusal(policy: Policy, verb: Verb, args: Pick<Args, "dryRun" | "positional">): string | undefined {
+  if (policy === "open" || verb.mutates !== "host" || args.dryRun || verb.readOnly?.(args)) return undefined
   return `${verb.name} changes the host; ${WHO[policy]} only runs it with --dry-run`
 }

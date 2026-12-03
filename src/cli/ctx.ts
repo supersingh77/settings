@@ -32,4 +32,7 @@ export function outcome<D>(code: number, data: D, render: (data: D) => string): 
 
 export type ApiResult = RunResult & { data?: unknown }
 
-export type Verb = VerbInfo & { run: (ctx: Ctx) => Promise<Outcome> }
+export type Verb = VerbInfo & {
+  run: (ctx: Ctx) => Promise<Outcome>
+  readOnly?: (args: Pick<Args, "positional">) => boolean
+}
