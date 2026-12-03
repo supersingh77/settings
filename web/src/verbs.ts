@@ -63,25 +63,3 @@ export const verbs = {
     ],
   },
 }
-
-export const verbBindings: Record<string, string[]> = {
-  describe: ["App Boot", "CLI Console"],
-  check: ["Checks (Run Check)", "CLI Console"],
-  drift: ["Devices (Check Drift)", "CLI Console"],
-  capture: ["Devices (Dry-Run Capture)", "CLI Console"],
-  restore: ["Devices (Dry-Run Restore)", "CLI Console (--dry-run)"],
-  update: ["Devices (Preview Update)", "CLI Console (--dry-run)"],
-  cleanup: ["Devices (Preview Cleanup)", "CLI Console (--dry-run)"],
-  media: ["CLI Console"],
-  shell: ["CLI Console (--dry-run)"],
-  uad: ["CLI Console (--dry-run)"],
-  dsh: ["CLI Console (--dry-run)"],
-  want: ["Devices → State (Add / Remove)"],
-  fixtures: ["Recipes/Fixtures"],
-  inbox: ["Mailbox (Inbox, Show, Ack)"],
-  outbox: ["Mailbox (Outbox, New Message, Export Source, Ack)"],
-  devices: ["Devices"],
-  state: ["Devices → State"],
-  recipes: ["Recipes/Fixtures"],
-  notes: ["Notes"],
-}

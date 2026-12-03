@@ -1,7 +1,6 @@
 import { Play } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { api, type ApiResult, type Describe } from "../api"
-import { verbBindings } from "../verbs"
 import { Card, Heading, Pre, Segmented, Th, primaryButton } from "./ui"
 
 const presets: { label: string; argv: string[] }[] = [
@@ -110,13 +109,12 @@ export function ConsoleView({ describe, initial }: { describe: Describe; initial
       ) : null}
 
       <Card className="overflow-hidden">
-        <div className="px-4 py-3 border-b border-[#232834] text-sm font-semibold text-[#F1F5F9]">Command Controls & Bindings</div>
+        <div className="px-4 py-3 border-b border-[#232834] text-sm font-semibold text-[#F1F5F9]">Commands</div>
         <table className="w-full text-left">
           <thead className="border-b border-[#232834]">
             <tr>
               <Th>Verb</Th>
               <Th>Usage</Th>
-              <Th>Web Binding</Th>
               <Th>Mutates</Th>
             </tr>
           </thead>
@@ -129,9 +127,6 @@ export function ConsoleView({ describe, initial }: { describe: Describe; initial
               >
                 <td className="py-2.5 px-4 font-mono text-xs text-[#F1F5F9] whitespace-nowrap align-top">{verb.name}</td>
                 <td className="py-2.5 px-4 font-mono text-xs text-[#94A3B8] break-words">{verb.usage}</td>
-                <td className="py-2.5 px-4 text-xs text-[#CBD5E1] align-top">
-                  {(verbBindings[verb.name] ?? ["Unbound"]).join(" · ")}
-                </td>
                 <td className={`py-2.5 px-4 text-xs align-top ${verb.mutates === "host" ? "text-[#FBBF24]" : "text-[#CBD5E1]"}`}>{verb.mutates}</td>
               </tr>
             ))}
