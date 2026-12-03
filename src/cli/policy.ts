@@ -9,12 +9,12 @@ const WHO: Record<Exclude<Policy, "open">, string> = {
   agent: "an agent session",
 }
 
-export const policyDocs = "open (default), agent or web; agent and web run host-changing verbs only with --dry-run"
+export const policyDocs = "open when unset, agent or web; agent and web run host-changing verbs only with --dry-run"
 
 export function parsePolicy(value: string | undefined): Policy {
-  if (value === undefined || value === "" || value === "open") return "open"
+  if (value === undefined || value === "open") return "open"
   if (value === "web" || value === "agent") return value
-  throw new UsageError(`DEV_POLICY must be open, agent or web, got ${value}`)
+  throw new UsageError(`DEV_POLICY must be open, agent or web, got ${value === "" ? "an empty value" : value}`)
 }
 
 export function refusal(policy: Policy, verb: VerbInfo, args: Pick<Args, "dryRun">): string | undefined {

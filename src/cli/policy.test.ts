@@ -12,12 +12,13 @@ function sink(out: string[], err: string[]): Io {
   return { out: (line) => out.push(line), err: (line) => err.push(line), stdin: async () => "", now: () => new Date(), hostname: () => "h" }
 }
 
-test("DEV_POLICY accepts three names and rejects typos instead of falling back to open", () => {
+test("DEV_POLICY accepts three names and rejects typos and an empty value instead of falling back to open", () => {
   expect(parsePolicy(undefined)).toBe("open")
-  expect(parsePolicy("")).toBe("open")
+  expect(parsePolicy("open")).toBe("open")
   expect(parsePolicy("agent")).toBe("agent")
   expect(parsePolicy("web")).toBe("web")
   expect(() => parsePolicy("agnet")).toThrow("DEV_POLICY")
+  expect(() => parsePolicy("")).toThrow("an empty value")
 })
 
 test("agent and web refuse every host-changing verb without --dry-run and nothing else", () => {
