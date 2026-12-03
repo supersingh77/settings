@@ -59,6 +59,8 @@ export function MailView() {
   const reload = () => setRev(rev + 1)
   const describe = useLoad(useCallback(() => api.describe(), []))
   const [composing, setComposing] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState("")
   const [open, setOpen] = useState<MailShow | undefined>()
 
   if (error) return <Failure message={error} />
@@ -72,6 +74,20 @@ export function MailView() {
   async function ack(name: string) {
     if (!window.confirm(`Remove ${name} from ${box}?`)) return
     await api.run(verbs.mail.ack(box, name))
+    setOpen(undefined)
+    reload()
+  }
+
+  async function exportSource() {
+    setExporting(true)
+    setExportError("")
+    const res = await api.run(verbs.mail.source())
+    setExporting(false)
+    if (res.code !== 0) {
+      setExportError(res.err || res.out || `exit ${res.code}`)
+      return
+    }
+    setBox("outbox")
     setOpen(undefined)
     reload()
   }
@@ -93,11 +109,16 @@ export function MailView() {
               { id: "outbox", label: `Outbox (${data.outbox?.length ?? 0})` },
             ]}
           />
+          <button className={ghostButton} disabled={exporting} onClick={exportSource}>
+            {exporting ? "Exporting..." : "Export Source"}
+          </button>
           <button className={ghostButton} onClick={() => setComposing(!composing)}>
             New Message
           </button>
         </div>
       </div>
+
+      {exportError ? <Failure message={exportError} /> : null}
 
       {composing ? (
         <Compose

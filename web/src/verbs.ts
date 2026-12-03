@@ -42,6 +42,7 @@ export const verbs = {
     list: (box: Box) => [box, "list", "--json"],
     show: (box: Box, name: string) => [box, "show", name, "--json"],
     ack: (box: Box, name: string) => [box, "ack", name, "--json"],
+    source: (name?: string) => ["outbox", "source", ...(name?.trim() ? [name.trim()] : []), "--json"],
     put: (to: string, subject: string, kind: string, body: string) => [
       "outbox",
       "put",
