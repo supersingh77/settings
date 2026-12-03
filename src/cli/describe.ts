@@ -6,8 +6,10 @@ import { Device, Item, MessageHead, Plan, Task, TaskPlan } from "../core/types"
 import { facets } from "../facets"
 import { listDevices } from "../runtime/files"
 import type { Describe } from "./contract"
-import type { Verb } from "./ctx"
+import { outcome, type Verb } from "./ctx"
 import { flagDocs } from "./flags"
+import { policyDocs } from "./policy"
+import { renderDescribe } from "./render"
 
 const EXIT_CODES = {
   0: "ran, nothing to report",
@@ -27,6 +29,7 @@ const describe: Verb = {
     const data: Describe = {
       verbs: ctx.catalog,
       flags: flagDocs(),
+      env: { DEV_POLICY: policyDocs },
       exit: EXIT_CODES,
       devices: devices.map((device) => ({ id: device.id, platform: device.platform, facets: device.facets })),
       facets: facets.map((facet) => ({ platform: facet.platform, name: facet.name })),
@@ -42,15 +45,7 @@ const describe: Verb = {
         message: z.toJSONSchema(MessageHead),
       },
     }
-    const verbLines = ctx.catalog.map((verb) => `  ${verb.usage}  [mutates: ${verb.mutates}]`)
-    const text = [
-      "verbs:",
-      ...verbLines,
-      `devices: ${data.devices.map((d) => d.id).join(", ") || "none"}`,
-      `facets: ${data.facets.map((facet) => `${facet.platform}:${facet.name}`).join(", ") || "none"}`,
-      "use --json for flags, exit codes and schemas",
-    ].join("\n")
-    return { code: Exit.ok, data, text }
+    return outcome(Exit.ok, data, renderDescribe)
   },
 }
 

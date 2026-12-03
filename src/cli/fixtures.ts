@@ -4,7 +4,8 @@ import { formatJsonl } from "../core/store"
 import { facets } from "../facets"
 import { listFiles } from "../runtime/files"
 import type { VerbData } from "./contract"
-import type { Ctx, Outcome, Verb } from "./ctx"
+import { outcome, type Ctx, type Outcome, type Verb } from "./ctx"
+import { renderFixture, renderFixtures, renderWritten } from "./render"
 
 async function update(ctx: Ctx): Promise<Outcome> {
   const written: string[] = []
@@ -18,8 +19,7 @@ async function update(ctx: Ctx): Promise<Outcome> {
       written.push(golden)
     }
   }
-  const text = written.length ? written.map((path) => `wrote ${path}`).join("\n") : "no fixtures found"
-  return { code: Exit.ok, data: { written }, text }
+  return outcome(Exit.ok, { written }, renderWritten)
 }
 
 async function list(ctx: Ctx): Promise<Outcome> {
@@ -27,7 +27,7 @@ async function list(ctx: Ctx): Promise<Outcome> {
   const refs = pairFixtures(await listFiles(ctx.root, "data/fixtures")).filter((ref) => !platform || ref.platform === platform)
   const summaries = refs.map(({ platform: p, facet, name, path }) => ({ platform: p, facet, name, path }))
   const data: VerbData["fixtures list"] = { fixtures: summaries }
-  return { code: Exit.ok, data, text: summaries.map((ref) => ref.path).join("\n") }
+  return outcome(Exit.ok, data, renderFixtures)
 }
 
 async function show(ctx: Ctx): Promise<Outcome> {
@@ -38,7 +38,7 @@ async function show(ctx: Ctx): Promise<Outcome> {
   const raw = (await ctx.env.read(ref.path)) ?? ""
   const golden = (await ctx.env.read(ref.golden)) ?? ""
   const data: VerbData["fixtures show"] = { fixture: { ...ref, raw, golden } }
-  return { code: Exit.ok, data, text: raw }
+  return outcome(Exit.ok, data, renderFixture)
 }
 
 const fixtures: Verb = {

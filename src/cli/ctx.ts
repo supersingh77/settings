@@ -24,7 +24,11 @@ export type Ctx = {
   catalog: VerbInfo[]
 }
 
-export type Outcome = { code: number; data: unknown; text: string }
+export type Outcome = { code: number; data: unknown; render: () => string }
+
+export function outcome<D>(code: number, data: D, render: (data: D) => string): Outcome {
+  return { code, data, render: () => render(data) }
+}
 
 export type ApiResult = RunResult & { data?: unknown }
 

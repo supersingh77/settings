@@ -6,7 +6,8 @@ import { formatMessage, messageId, parseMessage } from "../core/message"
 import { MessageHead } from "../core/types"
 import { listBox, readBox, removeFromBox, writeToBox } from "../runtime/files"
 import type { Box, MailEntry, VerbData } from "./contract"
-import type { Ctx, Outcome, Verb } from "./ctx"
+import { outcome, type Ctx, type Outcome, type Verb } from "./ctx"
+import { renderMailAcked, renderMailList, renderMailPut, renderMailShow, renderMailSource } from "./render"
 
 async function resolveName(ctx: Ctx, directory: string, wanted: string | undefined): Promise<string> {
   if (!wanted) throw new WrongForm()
@@ -38,9 +39,8 @@ async function list(ctx: Ctx, label: string, directory: string): Promise<Outcome
       entries.push({ name, kind: "unreadable" })
     }
   }
-  const text = entries.map((entry) => `${entry.name}  ${entry.kind}`).join("\n") || `${label} is empty`
   const data: VerbData["box list"] = { entries }
-  return { code: Exit.ok, data, text }
+  return outcome(Exit.ok, data, renderMailList(label))
 }
 
 async function put(ctx: Ctx, directory: string): Promise<Outcome> {
@@ -59,7 +59,7 @@ async function put(ctx: Ctx, directory: string): Promise<Outcome> {
   })
   const body = one("body") ?? (await ctx.io.stdin())
   await writeToBox(ctx.root, directory, `${id}.md`, formatMessage({ head, body }))
-  return { code: Exit.ok, data: { id, path: `${directory}/${id}.md` }, text: `wrote ${directory}/${id}.md` }
+  return outcome(Exit.ok, { id, path: `${directory}/${id}.md` }, renderMailPut)
 }
 
 async function source(ctx: Ctx, directory: string, wanted: string | undefined): Promise<Outcome> {
@@ -68,14 +68,14 @@ async function source(ctx: Ctx, directory: string, wanted: string | undefined): 
   const target = `${directory}/${archiveName(basename(ctx.root), sha.out.trim(), ctx.io.now(), wanted)}`
   const argv = ["git", "archive", "HEAD", "--format=zip", "-o", target]
   if (ctx.args.dryRun) {
-    return { code: Exit.ok, data: { dryRun: true, target, argv }, text: argv.join(" ") }
+    return outcome(Exit.ok, { dryRun: true, target, argv }, renderMailSource)
   }
   await mkdir(join(ctx.root, directory), { recursive: true })
   const result = await ctx.env.run({ argv, cwd: ctx.root })
   if (result.code !== 0) {
-    return { code: Exit.failed, data: { code: result.code }, text: result.err.trim() || "git archive failed" }
+    return outcome(Exit.failed, { code: result.code, err: result.err.trim() }, renderMailSource)
   }
-  return { code: Exit.ok, data: { target }, text: `wrote ${target}` }
+  return outcome(Exit.ok, { target }, renderMailSource)
 }
 
 function boxVerb(name: Box, directory: string): Verb {
@@ -94,12 +94,12 @@ function boxVerb(name: Box, directory: string): Verb {
         const text = await readBox(ctx.root, directory, resolved)
         const parsed = tryParse(text, resolved)
         const data: VerbData["box show"] = { name: resolved, text, ...parsed }
-        return { code: Exit.ok, data, text }
+        return outcome(Exit.ok, data, renderMailShow)
       }
       if (action === "ack") {
         const resolved = await resolveName(ctx, directory, wanted)
         await removeFromBox(ctx.root, directory, resolved)
-        return { code: Exit.ok, data: { acked: resolved }, text: `removed ${directory}/${resolved}` }
+        return outcome(Exit.ok, { acked: resolved, path: `${directory}/${resolved}` }, renderMailAcked)
       }
       throw new WrongForm()
     },

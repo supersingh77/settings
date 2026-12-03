@@ -5,39 +5,32 @@ import type { RunResult } from "../core/facet"
 import * as audio from "../core/audio"
 import * as mediaModule from "../core/media"
 import { ffmpegArgv, isWindows } from "../runtime/media"
-import type { Ctx, Outcome, Verb } from "./ctx"
+import type { LevelsData, MediaCommandData, MicData, MicReading } from "./contract"
+import { outcome, type Ctx, type Outcome, type Verb } from "./ctx"
+import { renderLevels, renderMediaCommand, renderMic } from "./report"
 
 const NOISE_SECONDS = 5
 const VOICE_START = 5
 const VOICE_SECONDS = 12
 
-function db(value: number | null): string {
-  return value === null ? "n/a" : value.toFixed(1) + " dB"
-}
-
-function show(argv: readonly string[]): string {
-  return ffmpegArgv(argv).join(" ")
-}
-
 async function exec(ctx: Ctx, argv: readonly string[]): Promise<RunResult> {
   return ctx.env.run({ argv: ffmpegArgv(argv) })
 }
 
+const done = (code: number, data: MediaCommandData): Outcome => outcome(code, data, renderMediaCommand)
+
 async function command(ctx: Ctx, file: mediaModule.MediaCommand): Promise<Outcome> {
-  if (ctx.args.dryRun) {
-    return { code: Exit.ok, data: { dryRun: true, output: file.output, argv: ffmpegArgv(file.argv) }, text: show(file.argv) }
-  }
+  const argv = ffmpegArgv(file.argv)
+  if (ctx.args.dryRun) return done(Exit.ok, { dryRun: true, output: file.output, argv })
   const result = await exec(ctx, file.argv)
-  if (result.code !== 0) {
-    return { code: Exit.failed, data: { code: result.code }, text: result.err.trim() || `ffmpeg failed: ${file.argv.join(" ")}` }
-  }
-  return { code: Exit.ok, data: { output: file.output }, text: `wrote ${file.output}` }
+  if (result.code !== 0) return done(Exit.failed, { code: result.code, err: result.err.trim(), argv })
+  return done(Exit.ok, { output: file.output })
 }
 
 async function join(ctx: Ctx, first: string, second: string, output?: string): Promise<Outcome> {
   const file = mediaModule.joinPair(first, second, output)
   if (ctx.args.dryRun) {
-    return { code: Exit.ok, data: { dryRun: true, output: file.output, list: file.list, argv: ffmpegArgv(file.argv) }, text: show(file.argv) }
+    return done(Exit.ok, { dryRun: true, output: file.output, list: file.list, argv: ffmpegArgv(file.argv) })
   }
   const entries = [resolve(first), resolve(second)].map((path) => path.replaceAll("\\", "/"))
   await writeFile(file.list, mediaModule.concatText(entries))
@@ -64,16 +57,17 @@ async function mic(ctx: Ctx): Promise<Outcome> {
   if (devices.length === 0) throw new PreconditionError("no DirectShow audio capture devices found")
   const commands = devices.map((device) => audio.micCommand(device, seconds, true))
   if (ctx.args.dryRun) {
-    return { code: Exit.ok, data: { dryRun: true, devices, seconds }, text: commands.map(show).join("\n") }
+    const dry: MicData = { dryRun: true, devices, seconds, argvs: commands.map(ffmpegArgv) }
+    return outcome(Exit.ok, dry, renderMic)
   }
-  const lines = [`measuring ${devices.length} microphone(s) for ${seconds}s`]
+  const readings: MicReading[] = []
   for (const [index, device] of devices.entries()) {
     const result = await exec(ctx, commands[index] ?? [])
     const level = audio.parseVolumedetect(result.out + result.err)
-    const verdict = result.code === 0 ? audio.captureVerdict(level.mean, level.peak) : "FAILED to open"
-    lines.push(`${device}  mean ${db(level.mean)}  peak ${db(level.peak)}  ${verdict}`)
+    readings.push({ device, code: result.code, mean: level.mean, peak: level.peak })
   }
-  return { code: Exit.ok, data: { devices, seconds }, text: lines.join("\n") }
+  const data: MicData = { devices, seconds, readings }
+  return outcome(Exit.ok, data, renderMic)
 }
 
 async function filesUnder(target: string): Promise<string[]> {
@@ -99,10 +93,10 @@ async function levels(ctx: Ctx, target: string): Promise<Outcome> {
   const files = await filesUnder(target)
   if (files.length === 0) throw new PreconditionError(`no audio files in ${target}`)
   if (ctx.args.dryRun) {
-    const lines = files.flatMap((file) => levelCommands(file).map(show))
-    return { code: Exit.ok, data: { dryRun: true, files }, text: lines.join("\n") }
+    const dry: LevelsData = { dryRun: true, files, argvs: files.flatMap((file) => levelCommands(file).map(ffmpegArgv)) }
+    return outcome(Exit.ok, dry, renderLevels)
   }
-  const lines: string[] = []
+  const rows: audio.LevelRow[] = []
   for (const file of files) {
     const [noise, voice, body, mid, high, loudness] = levelCommands(file)
     const measure = async (argv: string[] | undefined): Promise<string> => {
@@ -131,10 +125,10 @@ async function levels(ctx: Ctx, target: string): Promise<Outcome> {
       midDb: midLevel.mean,
       highDb: highLevel.mean,
     }
-    const bands = [row.bodyDb, row.midDb, row.highDb].map(db).join("/")
-    lines.push(`${file}  snr=${db(row.snrDb)}  noise=${db(row.noiseDb)}  voice=${db(row.voiceDb)}  peak=${db(row.peakDb)}  lufs=${row.lufs ?? "n/a"}  lra=${row.lra ?? "n/a"}  bands=${bands}  ${audio.levelsVerdict(row)}`)
+    rows.push(row)
   }
-  return { code: Exit.ok, data: { files }, text: lines.join("\n") }
+  const data: LevelsData = { files, rows }
+  return outcome(Exit.ok, data, renderLevels)
 }
 
 const media: Verb = {

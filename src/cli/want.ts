@@ -2,7 +2,8 @@ import { Exit, PreconditionError, UsageError, WrongForm } from "../core/errors"
 import { formatJsonl, parseJsonl } from "../core/store"
 import { Item, type Scalar } from "../core/types"
 import { statePath } from "../core/pipeline"
-import type { Outcome, Verb } from "./ctx"
+import { outcome, type Outcome, type Verb } from "./ctx"
+import { renderWantAdded, renderWantRemoved } from "./render"
 import { deviceOf } from "./target"
 
 function scalar(raw: string): Scalar {
@@ -40,14 +41,14 @@ const want: Verb = {
       const item = Item.parse({ id, a: attributes(ctx.args.values.set ?? []) })
       const before = parseJsonl((await ctx.env.read(path)) ?? "", path)
       await ctx.env.write(path, formatJsonl([...before.filter((entry) => entry.id !== id), item], path))
-      return { code: Exit.ok, data: { added: item, path }, text: `added ${id} to ${path}` }
+      return outcome(Exit.ok, { added: item, path }, renderWantAdded)
     }
     for (const name of facets) {
       const path = statePath(device.id, name)
       const before = parseJsonl((await ctx.env.read(path)) ?? "", path)
       if (!before.some((entry) => entry.id === id)) continue
       await ctx.env.write(path, formatJsonl(before.filter((entry) => entry.id !== id), path))
-      return { code: Exit.ok, data: { removed: id, path }, text: `removed ${id} from ${path}` }
+      return outcome(Exit.ok, { removed: id, path }, renderWantRemoved)
     }
     throw new PreconditionError(`${id} is not in any state file of ${device.id}`)
   },

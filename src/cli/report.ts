@@ -1,0 +1,111 @@
+import { captureVerdict, levelsVerdict } from "../core/audio"
+import type { Delta } from "../core/plan"
+import { managedOnly, pending } from "../core/plan"
+import type { Step } from "../core/types"
+import type {
+  Capture,
+  DshStart,
+  DshStop,
+  Drift,
+  LevelsData,
+  Maintenance,
+  MediaCommandData,
+  MicData,
+  Restore,
+  ShellChanges,
+  StepOutcome,
+  Uad,
+} from "./contract"
+
+const LABEL = { add: "missing", remove: "extra", modify: "changed" } as const
+
+const join = (lines: readonly string[]): string => lines.join("\n")
+
+const db = (value: number | null): string => (value === null ? "n/a" : value.toFixed(1) + " dB")
+
+export function deltaLines(deltas: readonly Delta[]): string[] {
+  return deltas.flatMap((delta) => delta.changes.map((change) => `${delta.facet} ${LABEL[change.kind]} ${change.id}`))
+}
+
+export function stepLabel(step: Step): string {
+  return `${step.id}: ${step.argv?.join(" ") ?? `recipe ${step.action ?? "install"} ${step.recipe ?? ""}`}`
+}
+
+export function stepOutcomeLine(entry: StepOutcome): string {
+  if (entry.code === 0) return `${entry.id}: ok`
+  const exitLabel = `exit ${entry.code}`
+  const detail = entry.err !== "" && entry.err !== exitLabel ? `: ${entry.err}` : ""
+  return `${entry.id}: failed (${exitLabel}${detail})`
+}
+
+export const renderDrift = (data: Drift): string => join(data.drifted ? deltaLines(data.deltas) : ["no drift"])
+
+export function renderCapture(data: Capture): string {
+  const verb = data.dryRun ? "would change" : "changed"
+  return pending(data.deltas)
+    ? join(deltaLines(data.deltas).map((line) => `${verb}: ${line}`))
+    : "store already matches live"
+}
+
+export function renderRestore(data: Restore): string {
+  if (data.dryRun) {
+    const steps = data.plan.steps.map(stepLabel)
+    return join([...(steps.length ? steps : ["nothing to do"]), ...data.manual])
+  }
+  const failed = data.results.find((entry) => entry.code !== 0)
+  if (failed) return `step ${failed.step.id} failed: ${failed.err}`
+  return data.converged ? join(["converged", ...data.manual]) : join(deltaLines(managedOnly(data.remaining)))
+}
+
+export function renderMaintenance(data: Maintenance): string {
+  if (data.dryRun) {
+    return data.steps.length ? join(data.steps.map((step) => `${step.id}: ${step.argv.join(" ")}`)) : "nothing to do"
+  }
+  const results = data.results ?? []
+  if (results.some((entry) => entry.code !== 0)) return join(results.map(stepOutcomeLine))
+  return results.length === 0 ? "nothing to do" : `ran ${results.length} tasks`
+}
+
+export const renderShell = (data: ShellChanges): string => (data.changes.length ? join(data.changes) : "0 changes")
+
+export function renderUad(data: Uad): string {
+  if (data.dryRun) return data.argv.join(" ")
+  return data.code === 0 ? "launched UAD-NG" : (data.err ?? "")
+}
+
+export function renderDshStart(data: DshStart): string {
+  if (data.dryRun) return (data.argv ?? []).join(" ")
+  if (data.running) return data.pid ? `already running (PID ${data.pid}) at ${data.url}` : `already running at ${data.url}`
+  return `started DeepSeek Harness (PID ${data.pid}) at ${data.url}`
+}
+
+export function renderDshStop(data: DshStop): string {
+  if (data.dryRun) return data.running ? `would stop PID ${data.running}` : "would stop dsh"
+  return data.stopped ? "stopped DeepSeek Harness" : "DeepSeek Harness was not running"
+}
+
+export function renderMediaCommand(data: MediaCommandData): string {
+  const argv = (data.argv ?? []).join(" ")
+  if (data.dryRun) return argv
+  if (data.code !== undefined) return data.err || `ffmpeg failed: ${argv}`
+  return `wrote ${data.output ?? ""}`
+}
+
+export function renderMic(data: MicData): string {
+  if (data.dryRun) return join((data.argvs ?? []).map((argv) => argv.join(" ")))
+  const readings = (data.readings ?? []).map((entry) => {
+    const verdict = entry.code === 0 ? captureVerdict(entry.mean, entry.peak) : "FAILED to open"
+    return `${entry.device}  mean ${db(entry.mean)}  peak ${db(entry.peak)}  ${verdict}`
+  })
+  return join([`measuring ${data.devices.length} microphone(s) for ${data.seconds}s`, ...readings])
+}
+
+export function renderLevels(data: LevelsData): string {
+  if (data.dryRun) return join((data.argvs ?? []).map((argv) => argv.join(" ")))
+  return join(
+    (data.rows ?? []).map((row) => {
+      const bands = [row.bodyDb, row.midDb, row.highDb].map(db).join("/")
+      return `${row.file}  snr=${db(row.snrDb)}  noise=${db(row.noiseDb)}  voice=${db(row.voiceDb)}  peak=${db(row.peakDb)}  lufs=${row.lufs ?? "n/a"}  lra=${row.lra ?? "n/a"}  bands=${bands}  ${levelsVerdict(row)}`
+    }),
+  )
+}

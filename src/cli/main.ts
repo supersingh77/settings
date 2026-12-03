@@ -3,6 +3,7 @@ import { hostname } from "node:os"
 import { DevError, Exit } from "../core/errors"
 import { realEnv } from "../runtime/env"
 import { findRoot } from "../runtime/files"
+import { parsePolicy } from "./policy"
 import { run } from "./run"
 
 const io = {
@@ -15,7 +16,8 @@ const io = {
 
 try {
   const root = await findRoot(process.cwd())
-  process.exitCode = await run(process.argv.slice(2), { root, io, env: realEnv(root, io.err) })
+  const policy = parsePolicy(process.env.DEV_POLICY)
+  process.exitCode = await run(process.argv.slice(2), { root, io, env: realEnv(root, io.err), policy })
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error))
   process.exitCode = error instanceof DevError ? error.code : Exit.internal

@@ -2,17 +2,10 @@ import { Exit, UsageError } from "../core/errors"
 import { failureSummary } from "../core/facet"
 import { planTasks } from "../core/tasks"
 import { loadTasks } from "../runtime/files"
-import type { Outcome, Verb } from "./ctx"
+import type { Maintenance, StepOutcome } from "./contract"
+import { outcome, type Outcome, type Verb } from "./ctx"
+import { renderMaintenance, stepOutcomeLine } from "./report"
 import { deviceOf } from "./target"
-
-type StepOutcome = { id: string; code: number; err: string }
-
-function formatStepOutcome(entry: StepOutcome): string {
-  if (entry.code === 0) return `${entry.id}: ok`
-  const exitLabel = `exit ${entry.code}`
-  const detail = entry.err !== "" && entry.err !== exitLabel ? `: ${entry.err}` : ""
-  return `${entry.id}: failed (${exitLabel}${detail})`
-}
 
 function maintenance(group: "update" | "cleanup"): Verb {
   return {
@@ -23,9 +16,9 @@ function maintenance(group: "update" | "cleanup"): Verb {
       const device = await deviceOf(ctx, ctx.args.positional)
       const tasks = await loadTasks(ctx.root, device.id)
       const planned = planTasks(device.id, tasks, group)
-      const lines = planned.steps.map((step) => `${step.id}: ${step.argv.join(" ")}`)
       if (ctx.args.dryRun) {
-        return { code: Exit.ok, data: { dryRun: true, ...planned }, text: lines.length ? lines.join("\n") : "nothing to do" }
+        const data: Maintenance = { dryRun: true, ...planned }
+        return outcome(Exit.ok, data, renderMaintenance)
       }
       const risky = planned.steps.filter((step) => step.destructive)
       if (risky.length > 0 && !ctx.args.yes) {
@@ -38,15 +31,11 @@ function maintenance(group: "update" | "cleanup"): Verb {
         const result = await ctx.env.run({ argv: step.argv, needs: step.needs, stream: true })
         const entry = { id: step.id, code: result.code, err: failureSummary(result) }
         results.push(entry)
-        ctx.env.say(`[${index + 1}/${total}] ${formatStepOutcome(entry)}`)
+        ctx.env.say(`[${index + 1}/${total}] ${stepOutcomeLine(entry)}`)
       }
-      const failed = results.filter((entry) => entry.code !== 0)
-      const text = failed.length
-        ? results.map(formatStepOutcome).join("\n")
-        : results.length === 0
-          ? "nothing to do"
-          : `ran ${results.length} tasks`
-      return { code: failed.length > 0 ? Exit.failed : Exit.ok, data: { dryRun: false, ...planned, results }, text }
+      const failed = results.some((entry) => entry.code !== 0)
+      const data: Maintenance = { dryRun: false, ...planned, results }
+      return outcome(failed ? Exit.failed : Exit.ok, data, renderMaintenance)
     },
   }
 }

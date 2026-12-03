@@ -3,7 +3,9 @@ import { homedir } from "node:os"
 import { join } from "node:path"
 import { Exit } from "../core/errors"
 import { isRetiredLink, withBashrcHook, withProfileHook } from "../core/hooks"
-import type { Ctx, Outcome, Verb } from "./ctx"
+import type { ShellChanges } from "./contract"
+import { outcome, type Ctx, type Outcome, type Verb } from "./ctx"
+import { renderShell } from "./report"
 
 async function updateFile(ctx: Ctx, path: string, transform: (text: string) => string, mustExist: boolean, changes: string[]): Promise<void> {
   let current = ""
@@ -46,7 +48,8 @@ const shell: Verb = {
       changes.push(`${ctx.args.dryRun ? "would remove" : "remove"} ${path}`)
       if (!ctx.args.dryRun) await unlink(path)
     }
-    return { code: Exit.ok, data: { dryRun: ctx.args.dryRun, changes }, text: changes.length ? changes.join("\n") : "0 changes" }
+    const data: ShellChanges = { dryRun: ctx.args.dryRun, changes }
+    return outcome(Exit.ok, data, renderShell)
   },
 }
 

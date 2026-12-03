@@ -2,7 +2,9 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { homedir } from "node:os"
 import { join } from "node:path"
 import { Exit, WrongForm } from "../core/errors"
-import type { Ctx, Outcome, Verb } from "./ctx"
+import type { DshStart, DshStop } from "./contract"
+import { outcome, type Ctx, type Outcome, type Verb } from "./ctx"
+import { renderDshStart, renderDshStop } from "./report"
 
 const URL = "http://127.0.0.1:3080/"
 const TOOLBOX_CMD = "npx --yes @deepseek-ai/dsh web --no-open --port 3080"
@@ -31,32 +33,34 @@ async function portOpen(ctx: Ctx): Promise<boolean> {
 async function start(ctx: Ctx): Promise<Outcome> {
   const p = paths()
   const running = await readPid(p.pid)
-  if (running) return { code: Exit.ok, data: { running: true, pid: running, url: URL }, text: `already running (PID ${running}) at ${URL}` }
-  if (await portOpen(ctx)) return { code: Exit.ok, data: { running: true, url: URL }, text: `already running at ${URL}` }
+  const started = (data: DshStart): Outcome => outcome(Exit.ok, data, renderDshStart)
+  if (running) return started({ running: true, pid: running, url: URL })
+  if (await portOpen(ctx)) return started({ running: true, url: URL })
   const argv = ["toolbox", "run", "-c", "fedora-toolbox-44", "sh", "-lc", TOOLBOX_CMD]
-  if (ctx.args.dryRun) return { code: Exit.ok, data: { dryRun: true, argv, url: URL }, text: argv.join(" ") }
+  if (ctx.args.dryRun) return started({ dryRun: true, argv, url: URL })
   await mkdir(p.dir, { recursive: true })
   const out = Bun.file(p.log)
   const proc = Bun.spawn(argv, { stdin: "ignore", stdout: out, stderr: out, detached: true })
   proc.unref()
   await writeFile(p.pid, `${proc.pid}\n`)
-  return { code: Exit.ok, data: { pid: proc.pid, url: URL, log: p.log }, text: `started DeepSeek Harness (PID ${proc.pid}) at ${URL}` }
+  return started({ pid: proc.pid, url: URL, log: p.log })
 }
 
 async function stop(ctx: Ctx): Promise<Outcome> {
   const p = paths()
   const running = await readPid(p.pid)
-  if (ctx.args.dryRun) return { code: Exit.ok, data: { dryRun: true, running }, text: running ? `would stop PID ${running}` : "would stop dsh" }
-  let stopped = false
+  const stopped = (data: DshStop): Outcome => outcome(Exit.ok, data, renderDshStop)
+  if (ctx.args.dryRun) return stopped({ dryRun: true, running })
+  let killed = false
   if (running) {
     try {
       process.kill(running)
-      stopped = true
+      killed = true
     } catch {}
   }
   await ctx.env.run({ argv: ["pkill", "-f", "@deepseek-ai/dsh web"] })
   await rm(p.pid, { force: true })
-  return { code: Exit.ok, data: { stopped }, text: stopped ? "stopped DeepSeek Harness" : "DeepSeek Harness was not running" }
+  return stopped({ stopped: killed })
 }
 
 const dsh: Verb = {
