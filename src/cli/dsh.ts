@@ -1,17 +1,54 @@
+import { existsSync } from "node:fs"
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
+import { connect } from "node:net"
 import { homedir } from "node:os"
 import { join } from "node:path"
-import { Exit, WrongForm } from "../core/errors"
+import { Exit, PreconditionError, WrongForm } from "../core/errors"
 import type { DshStart, DshStop } from "./contract"
 import { outcome, type Ctx, type Outcome, type Verb } from "./ctx"
 import { renderDshStart, renderDshStop } from "./report"
 
-const URL = "http://127.0.0.1:3080/"
-const TOOLBOX_CMD = "npx --yes @deepseek-ai/dsh web --no-open --port 3080"
+const PORT = 3080
+const START_TIMEOUT_MS = 30_000
+const URL_LINE = /dsh web:\s*(https?:\/\/\S+)/
+const NOT_INSTALLED =
+  "DeepSeek Harness is not installed: set DSH_NODE_EXECUTABLE and DSH_INSTALL_DIR, install the desktop app, or put dsh on PATH"
+
+type Launch = { argv: string[]; env: Record<string, string> }
 
 function paths() {
   const dir = join(homedir(), ".local/share/dsh")
   return { dir, log: join(dir, "dsh.log"), pid: join(dir, "dsh.pid") }
+}
+
+const baseUrl = (): string => `http://127.0.0.1:${PORT}/`
+
+function desktopExe(): string | undefined {
+  const fromEnv = process.env.DSH_NODE_EXECUTABLE
+  if (fromEnv) return fromEnv
+  const local = process.env.LOCALAPPDATA
+  return local ? join(local, "Programs", "DeepSeek Harness", "DeepSeek Harness.exe") : undefined
+}
+
+function desktopCli(): string | undefined {
+  const fromEnv = process.env.DSH_INSTALL_DIR
+  if (fromEnv) return fromEnv
+  const exe = desktopExe()
+  return exe ? join(exe, "..", "resources", "app.asar", "dsh", "node_modules", "@deepseek-ai", "dsh") : undefined
+}
+
+function resolveLaunch(): Launch {
+  const exe = desktopExe()
+  const cli = desktopCli()
+  const web = ["web", "--no-open", "--port", String(PORT)]
+  if (exe && cli && existsSync(exe)) {
+    return { argv: [exe, join(cli, "lib", "bin.js"), ...web], env: { ELECTRON_RUN_AS_NODE: "1" } }
+  }
+  const dsh = Bun.which("dsh")
+  if (dsh) return { argv: [dsh, ...web], env: {} }
+  const npx = Bun.which("npx")
+  if (npx) return { argv: [npx, "--yes", "@deepseek-ai/dsh", ...web], env: {} }
+  throw new PreconditionError(NOT_INSTALLED)
 }
 
 async function readPid(path: string): Promise<number | undefined> {
@@ -25,25 +62,60 @@ async function readPid(path: string): Promise<number | undefined> {
   }
 }
 
-async function portOpen(ctx: Ctx): Promise<boolean> {
-  const res = await ctx.env.run({ argv: ["ss", "-ltn"] })
-  return res.code === 0 && res.out.includes(":3080")
+function portOpen(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = connect({ host: "127.0.0.1", port })
+    const finish = (value: boolean): void => {
+      socket.destroy()
+      resolve(value)
+    }
+    socket.setTimeout(500, () => finish(false))
+    socket.once("connect", () => finish(true))
+    socket.once("error", () => finish(false))
+  })
+}
+
+async function storedUrl(log: string): Promise<string | undefined> {
+  const text = await readFile(log, "utf8").catch(() => "")
+  return URL_LINE.exec(text)?.[1]
+}
+
+async function printedUrl(log: string, ms: number): Promise<string | undefined> {
+  const deadline = Date.now() + ms
+  while (true) {
+    const url = await storedUrl(log)
+    if (url !== undefined) return url
+    if (Date.now() >= deadline) return undefined
+    await Bun.sleep(250)
+  }
 }
 
 async function start(ctx: Ctx): Promise<Outcome> {
   const p = paths()
-  const running = await readPid(p.pid)
   const started = (data: DshStart): Outcome => outcome(Exit.ok, data, renderDshStart)
-  if (running) return started({ running: true, pid: running, url: URL })
-  if (await portOpen(ctx)) return started({ running: true, url: URL })
-  const argv = ["toolbox", "run", "-c", "fedora-toolbox-44", "sh", "-lc", TOOLBOX_CMD]
-  if (ctx.args.dryRun) return started({ dryRun: true, argv, url: URL })
+  const running = await readPid(p.pid)
+  if (running) {
+    const url = await storedUrl(p.log)
+    return started({ running: true, pid: running, url: url ?? baseUrl(), log: p.log })
+  }
+  if (await portOpen(PORT)) throw new PreconditionError(`port ${PORT} is already serving; open the tokenized URL printed by that process`)
+  const launch = resolveLaunch()
+  if (ctx.args.dryRun) return started({ dryRun: true, argv: launch.argv, url: baseUrl() })
   await mkdir(p.dir, { recursive: true })
-  const out = Bun.file(p.log)
-  const proc = Bun.spawn(argv, { stdin: "ignore", stdout: out, stderr: out, detached: true })
+  await writeFile(p.log, "")
+  const sink = Bun.file(p.log)
+  const proc = Bun.spawn(launch.argv, {
+    stdin: "ignore",
+    stdout: sink,
+    stderr: sink,
+    env: { ...process.env, ...launch.env },
+    detached: true,
+  })
   proc.unref()
   await writeFile(p.pid, `${proc.pid}\n`)
-  return started({ pid: proc.pid, url: URL, log: p.log })
+  const url = await printedUrl(p.log, START_TIMEOUT_MS)
+  if (url === undefined) throw new PreconditionError(`dsh started but printed no URL; see ${p.log}`)
+  return started({ pid: proc.pid, url, log: p.log })
 }
 
 async function stop(ctx: Ctx): Promise<Outcome> {
@@ -58,7 +130,7 @@ async function stop(ctx: Ctx): Promise<Outcome> {
       killed = true
     } catch {}
   }
-  await ctx.env.run({ argv: ["pkill", "-f", "@deepseek-ai/dsh web"] })
+  if (process.platform !== "win32") await ctx.env.run({ argv: ["pkill", "-f", "@deepseek-ai/dsh web"] })
   await rm(p.pid, { force: true })
   return stopped({ stopped: killed })
 }

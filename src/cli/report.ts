@@ -75,8 +75,9 @@ export function renderUad(data: Uad): string {
 
 export function renderDshStart(data: DshStart): string {
   if (data.dryRun) return (data.argv ?? []).join(" ")
-  if (data.running) return data.pid ? `already running (PID ${data.pid}) at ${data.url}` : `already running at ${data.url}`
-  return `started DeepSeek Harness (PID ${data.pid}) at ${data.url}`
+  const hint = data.url.includes("token=") ? "" : ` (tokenized URL is in ${data.log ?? "the startup log"})`
+  if (data.running) return `${data.pid ? `already running (PID ${data.pid}) at ${data.url}` : `already running at ${data.url}`}${hint}`
+  return `started DeepSeek Harness (PID ${data.pid}) at ${data.url}${hint}`
 }
 
 export function renderDshStop(data: DshStop): string {
