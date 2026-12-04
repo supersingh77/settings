@@ -12,6 +12,8 @@ import { renderLevels, renderMediaCommand, renderMic } from "./report"
 const NOISE_SECONDS = 5
 const VOICE_START = 5
 const VOICE_SECONDS = 12
+const MIX_FLAGS = ["track", "offset", "drift"] as const
+const MIC_FLAGS = ["seconds"] as const
 
 async function exec(ctx: Ctx, argv: readonly string[]): Promise<RunResult> {
   return ctx.env.run({ argv: ffmpegArgv(argv) })
@@ -19,10 +21,26 @@ async function exec(ctx: Ctx, argv: readonly string[]): Promise<RunResult> {
 
 const done = (code: number, data: MediaCommandData): Outcome => outcome(code, data, renderMediaCommand)
 
-async function command(ctx: Ctx, file: mediaModule.MediaCommand): Promise<Outcome> {
+async function inputProblem(paths: readonly string[]): Promise<string | undefined> {
+  for (const path of paths) {
+    const info = await stat(path).catch(() => null)
+    if (info === null) return `not found: ${path}`
+    if (!info.isFile()) return `not a file: ${path}`
+  }
+  return undefined
+}
+
+function refuseFlags(ctx: Ctx, action: string, flags: readonly string[]): void {
+  const used = flags.find((name) => ctx.args.values[name] !== undefined)
+  if (used !== undefined) throw new UsageError(`media ${action} does not take --${used}`)
+}
+
+async function command(ctx: Ctx, file: mediaModule.MediaCommand, inputs: readonly string[] = []): Promise<Outcome> {
   const argv = ffmpegArgv(file.argv)
   if (ctx.args.dryRun) return done(Exit.ok, { dryRun: true, output: file.output, argv })
-  const result = await exec(ctx, file.argv)
+  const problem = await inputProblem(inputs)
+  if (problem !== undefined) throw new PreconditionError(problem)
+  const result = await ctx.env.run({ argv })
   if (result.code !== 0) return done(Exit.failed, { code: result.code, err: result.err.trim(), argv })
   return done(Exit.ok, { output: file.output })
 }
@@ -32,8 +50,14 @@ async function join(ctx: Ctx, first: string, second: string, output?: string): P
   if (ctx.args.dryRun) {
     return done(Exit.ok, { dryRun: true, output: file.output, list: file.list, argv: ffmpegArgv(file.argv) })
   }
+  const problem = await inputProblem([first, second])
+  if (problem !== undefined) throw new PreconditionError(problem)
   const entries = [resolve(first), resolve(second)].map((path) => path.replaceAll("\\", "/"))
-  await writeFile(file.list, mediaModule.concatText(entries))
+  try {
+    await writeFile(file.list, mediaModule.concatText(entries))
+  } catch (error) {
+    throw new PreconditionError(`cannot write ${file.list}: ${error instanceof Error ? error.message : String(error)}`)
+  }
   try {
     return await command(ctx, file)
   } finally {
@@ -99,17 +123,22 @@ async function levels(ctx: Ctx, target: string): Promise<Outcome> {
   const rows: audio.LevelRow[] = []
   for (const file of files) {
     const [noise, voice, body, mid, high, loudness] = levelCommands(file)
-    const measure = async (argv: string[] | undefined): Promise<string> => {
-      if (!argv) return ""
-      const result = await exec(ctx, argv)
-      return result.out + result.err
-    }
-    const noiseLevel = audio.parseVolumedetect(await measure(noise))
-    const voiceLevel = audio.parseVolumedetect(await measure(voice))
-    const bodyLevel = audio.parseVolumedetect(await measure(body))
-    const midLevel = audio.parseVolumedetect(await measure(mid))
-    const highLevel = audio.parseVolumedetect(await measure(high))
-    const loud = audio.parseLoudness(await measure(loudness))
+    const measure = async (argv: string[] | undefined): Promise<RunResult> =>
+      argv ? exec(ctx, argv) : { code: 0, out: "", err: "" }
+    const noiseRun = await measure(noise)
+    const voiceRun = await measure(voice)
+    const bodyRun = await measure(body)
+    const midRun = await measure(mid)
+    const highRun = await measure(high)
+    const loudRun = await measure(loudness)
+    const text = (run: RunResult): string => run.out + run.err
+    const noiseLevel = audio.parseVolumedetect(text(noiseRun))
+    const voiceLevel = audio.parseVolumedetect(text(voiceRun))
+    const bodyLevel = audio.parseVolumedetect(text(bodyRun))
+    const midLevel = audio.parseVolumedetect(text(midRun))
+    const highLevel = audio.parseVolumedetect(text(highRun))
+    const loud = audio.parseLoudness(text(loudRun))
+    const problem = audio.failureNote([noiseRun, voiceRun, bodyRun, midRun, highRun, loudRun])
     const snrDb = noiseLevel.mean !== null && voiceLevel.mean !== null
       ? Math.round((voiceLevel.mean - noiseLevel.mean) * 10) / 10
       : null
@@ -124,6 +153,7 @@ async function levels(ctx: Ctx, target: string): Promise<Outcome> {
       bodyDb: bodyLevel.mean,
       midDb: midLevel.mean,
       highDb: highLevel.mean,
+      problem,
     }
     rows.push(row)
   }
@@ -133,14 +163,16 @@ async function levels(ctx: Ctx, target: string): Promise<Outcome> {
 
 const media: Verb = {
   name: "media",
-  usage: "media extract <video> [output] | remux <video> <audio> [output] | join <first> <second> [output] | denoise <video> [output] | mix <video> [output] --track <index>=<gain-db>... [--offset <index>=<ms>] [--drift <index>=<ppm>] | mic [--seconds N] | levels <file|folder>",
+  usage: "media extract <video> [output] | remux <video> <audio> [output] | join <first> <second> [output] | denoise <video> [output] | mix <video> [output] --track <index>=<gain-db> (at least two) [--offset <index>=<ms>] [--drift <index>=<ppm>] | mic [--seconds N] | levels <file|folder>",
   mutates: "host",
   readOnly: (args) => args.positional[0] === "levels" || args.positional[0] === "mic",
   run: async (ctx): Promise<Outcome> => {
     const [action, ...rest] = ctx.args.positional
-    if (action === "extract" && rest[0]) return command(ctx, mediaModule.extractAudio(rest[0], rest[1]))
-    if (action === "remux" && rest[0] && rest[1]) return command(ctx, mediaModule.remuxAudio(rest[0], rest[1], rest[2]))
-    if (action === "denoise" && rest[0]) return command(ctx, mediaModule.denoiseAudio(rest[0], rest[1]))
+    if (action !== undefined && action !== "mix") refuseFlags(ctx, action, MIX_FLAGS)
+    if (action !== undefined && action !== "mic") refuseFlags(ctx, action, MIC_FLAGS)
+    if (action === "extract" && rest[0]) return command(ctx, mediaModule.extractAudio(rest[0], rest[1]), [rest[0]])
+    if (action === "remux" && rest[0] && rest[1]) return command(ctx, mediaModule.remuxAudio(rest[0], rest[1], rest[2]), [rest[0], rest[1]])
+    if (action === "denoise" && rest[0]) return command(ctx, mediaModule.denoiseAudio(rest[0], rest[1]), [rest[0]])
     if (action === "join" && rest[0] && rest[1]) return join(ctx, rest[0], rest[1], rest[2])
     if (action === "mix" && rest[0]) {
       const tracks = mediaModule.parseMixTracks(
@@ -148,7 +180,7 @@ const media: Verb = {
         ctx.args.values.offset ?? [],
         ctx.args.values.drift ?? [],
       )
-      return command(ctx, mediaModule.mixAudio(rest[0], tracks, rest[1]))
+      return command(ctx, mediaModule.mixAudio(rest[0], tracks, rest[1]), [rest[0]])
     }
     if (action === "mic") return mic(ctx)
     if (action === "levels" && rest[0]) return levels(ctx, rest[0])

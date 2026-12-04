@@ -29,7 +29,7 @@ function joinPath(directory: string, name: string): string {
 
 export function extractAudio(video: string, output?: string): MediaCommand {
   const target = output ?? joinPath(directoryOf(video), stem(video) + "_audio.m4a")
-  return { output: target, argv: ["ffmpeg", "-i", video, "-vn", "-c:a", "copy", target] }
+  return { output: target, argv: ["ffmpeg", "-y", "-i", video, "-vn", "-c:a", "copy", target] }
 }
 
 export function remuxAudio(video: string, audio: string, output?: string): MediaCommand {

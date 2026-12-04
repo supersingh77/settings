@@ -105,7 +105,8 @@ export function renderLevels(data: LevelsData): string {
   return join(
     (data.rows ?? []).map((row) => {
       const bands = [row.bodyDb, row.midDb, row.highDb].map(db).join("/")
-      return `${row.file}  snr=${db(row.snrDb)}  noise=${db(row.noiseDb)}  voice=${db(row.voiceDb)}  peak=${db(row.peakDb)}  lufs=${row.lufs ?? "n/a"}  lra=${row.lra ?? "n/a"}  bands=${bands}  ${levelsVerdict(row)}`
+      const verdict = row.problem ? `FAILED: ${row.problem}` : levelsVerdict(row)
+      return `${row.file}  snr=${db(row.snrDb)}  noise=${db(row.noiseDb)}  voice=${db(row.voiceDb)}  peak=${db(row.peakDb)}  lufs=${row.lufs ?? "n/a"}  lra=${row.lra ?? "n/a"}  bands=${bands}  ${verdict}`
     }),
   )
 }

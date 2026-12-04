@@ -12,6 +12,7 @@ export type LevelRow = {
   bodyDb: number | null
   midDb: number | null
   highDb: number | null
+  problem?: string
 }
 
 export const AUDIO_EXTENSIONS = [".wav", ".m4a", ".mp3", ".flac", ".mp4", ".mkv", ".opus"]
@@ -83,6 +84,17 @@ export function parseLoudness(text: string): Loudness {
     lra: range === undefined ? null : Number(range),
     peak: level(text, "Peak"),
   }
+}
+
+export function failureNote(runs: readonly { code: number; err: string }[]): string | undefined {
+  const failed = runs.find((run) => run.code !== 0)
+  if (failed === undefined) return undefined
+  const line = failed.err
+    .split("\n")
+    .map((text) => text.trim())
+    .filter((text) => text !== "")
+    .at(-1)
+  return line === undefined ? `ffmpeg exited ${failed.code}` : line
 }
 
 export function captureVerdict(mean: number | null, peak: number | null): string {

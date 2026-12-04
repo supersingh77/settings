@@ -2,6 +2,7 @@ import { expect, test } from "bun:test"
 import {
   audioFiles,
   captureVerdict,
+  failureNote,
   levelsVerdict,
   micCommand,
   parseDeviceList,
@@ -44,7 +45,7 @@ function row(overrides: Partial<LevelRow>): LevelRow {
 test("extract keeps the video name and copies the audio stream", () => {
   const command = extractAudio("/videos/clip one.mp4")
   expect(command.output).toBe("/videos/clip one_audio.m4a")
-  expect(command.argv).toEqual(["ffmpeg", "-i", "/videos/clip one.mp4", "-vn", "-c:a", "copy", "/videos/clip one_audio.m4a"])
+  expect(command.argv).toEqual(["ffmpeg", "-y", "-i", "/videos/clip one.mp4", "-vn", "-c:a", "copy", "/videos/clip one_audio.m4a"])
 })
 
 test("remux copies video and encodes the new audio", () => {
@@ -107,6 +108,12 @@ test("volumedetect parses the last level row", () => {
   expect(parseVolumedetect(VOLUMEDETECT)).toEqual({ mean: -21.1, peak: -18.1 })
   expect(parseVolumedetect("nothing here")).toEqual({ mean: null, peak: null })
   expect(parseVolumedetect("[x] mean_volume: -91.0 dB")).toEqual({ mean: -91, peak: null })
+})
+
+test("a failed probe reports its last error line", () => {
+  expect(failureNote([{ code: 0, err: "fine" }])).toBeUndefined()
+  expect(failureNote([{ code: 1, err: "banner\n\n  no audio stream  \n" }])).toBe("no audio stream")
+  expect(failureNote([{ code: 127, err: "" }])).toBe("ffmpeg exited 127")
 })
 
 test("loudness parses integrated loudness, range and true peak", () => {

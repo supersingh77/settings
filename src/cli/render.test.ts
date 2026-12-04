@@ -108,3 +108,18 @@ test("media levels puts its measurements in the JSON payload", async () => {
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+test("media levels reports a probe failure instead of a silent n/a row", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "dev-"))
+  try {
+    await writeFile(join(dir, "clip.txt"), "x")
+    const out: string[] = []
+    const err: string[] = []
+    const env = { ...realEnv(dir, () => {}), run: async () => ({ code: 1, out: "", err: "no audio stream" }) }
+    expect(await run(["media", "levels", join(dir, "clip.txt"), "--json"], { root: dir, io: io(out, err), env })).toBe(0)
+    expect(JSON.parse(out[0] ?? "").rows[0].problem).toBe("no audio stream")
+    expect(err.join("\n")).toContain("FAILED: no audio stream")
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
