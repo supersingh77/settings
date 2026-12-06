@@ -1,0 +1,8 @@
+{"id":"taskbar:AMD Install Manager","a":{"target":"C:\\Program Files\\AMD\\AMDInstallManager\\AMDInstallManager.exe"}}
+{"id":"taskbar:Cursor","a":{"target":"C:\\Users\\amar.DESKTOP-78G1F9P\\AppData\\Local\\Programs\\cursor\\Cursor.exe"}}
+{"id":"taskbar:DeepSeek Harness","a":{"target":"C:\\Users\\amar.DESKTOP-78G1F9P\\AppData\\Local\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe"}}
+{"id":"taskbar:File Explorer","a":{}}
+{"id":"taskbar:Google Chrome","a":{"arguments":"--source-shortcut-location=taskbar","target":"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"}}
+{"id":"taskbar:Kimi","a":{"target":"C:\\Users\\amar.DESKTOP-78G1F9P\\AppData\\Local\\Programs\\Kimi\\Kimi.exe"}}
+{"id":"taskbar:MiniMax Code","a":{"target":"C:\\Users\\amar.DESKTOP-78G1F9P\\AppData\\Local\\Programs\\MiniMax Code\\MiniMax Code.exe"}}
+{"id":"taskbar:OpenWork","a":{"target":"C:\\Users\\amar.DESKTOP-78G1F9P\\AppData\\Local\\Programs\\@openworkdesktop\\OpenWork Cloud.exe"}}

@@ -1,0 +1,7 @@
+{
+  "id": "windows-laptop",
+  "platform": "windows",
+  "match": { "hostname": "DESKTOP-78G1F9P" },
+  "facets": ["winget", "steam", "registry-app", "appx", "path-app", "os", "volume", "hardware", "display", "problem-device", "association", "obs", "taskbar"],
+  "ignore": []
+}

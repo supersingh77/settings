@@ -10,7 +10,7 @@
 - On the Windows desktop, run those checks plus the read-only live `bun run dev drift`.
 - Agent sessions run with `DEV_POLICY=agent`: host-changing verbs then run only with `--dry-run`. On the Fedora laptop run live verbs on the host: `flatpak-spawn --host --directory=$PWD --env=DEV_POLICY=agent $HOME/.bun/bin/bun src/cli/main.ts <verb>`. Host `sudo` needs a password.
 - Phone capture uses the user-level `adb` at `~/.local/lib/platform-tools/adb` on the host; pass `--device phone-personal` or `--device phone-work`.
-- The Windows laptop is deferred until it boots again; its old scripts live only in git history. Every reachable device is on `dev`.
+- The Windows laptop now runs the same `dev` flow as every other device; its old scripts live only in git history.
 
 ## Editing workflow
 

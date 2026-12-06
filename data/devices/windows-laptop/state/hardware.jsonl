@@ -1,0 +1,6 @@
+{"id":"board:G513QY","a":{"manufacturer":"ASUSTeK COMPUTER INC."},"o":{"biosDate":"02/24/2023","biosVendor":"American Megatrends International, LLC.","biosVersion":"G513QY.331"}}
+{"id":"cpu:AMD Ryzen 9 5900HX with Radeon Graphics","a":{"cores":8,"threads":16},"o":{"mhz":3294}}
+{"id":"dimm:DIMM 0 (P0 CHANNEL A)","a":{"manufacturer":"Kingston","partNumber":"KF3200C20S4/16G","rated":3200,"sizeMb":16384,"type":"DDR4"},"o":{"configured":3200}}
+{"id":"dimm:DIMM 0 (P0 CHANNEL B)","a":{"manufacturer":"Kingston","partNumber":"KF3200C20S4/16G","rated":3200,"sizeMb":16384,"type":"DDR4"},"o":{"configured":3200}}
+{"id":"gpu:AMD Radeon RX 6800M","a":{"vramMb":12272},"o":{"driverDate":"11-17-2026","driverVersion":"32.0.21045.29003"}}
+{"id":"gpu:AMD Radeon(TM) Graphics","a":{"vramMb":512},"o":{"driverDate":"7-1-2025","driverVersion":"31.0.21923.11000"}}
