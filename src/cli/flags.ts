@@ -21,7 +21,8 @@ export const VALUE_FLAGS = {
   ref: "outbox put: item or path the message refers to, repeatable",
   body: "outbox put: message text, defaults to stdin",
   seconds: "media mic: seconds to record",
-  track: "media mix: audio-index=gain-db, repeatable",
+  track: "media: audio stream index; mix instead takes audio-index=gain-db, repeatable",
+  duration: "media trim: length from the start as seconds or HH:MM:SS",
   offset: "media mix: audio-index=milliseconds, negative advances the track",
   drift: "media mix: audio-index=ppm, positive speeds the track up",
 } as const satisfies Record<string, string>

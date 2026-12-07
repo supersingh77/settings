@@ -4,6 +4,7 @@ import {
   captureVerdict,
   failureNote,
   levelsVerdict,
+  loudnessCommand,
   micCommand,
   parseDeviceList,
   parseLoudness,
@@ -11,7 +12,7 @@ import {
   volumedetectCommand,
   type LevelRow,
 } from "./audio"
-import { concatText, denoiseAudio, extractAudio, joinPair, mixAudio, parseMixTracks, remuxAudio } from "./media"
+import { concatText, denoiseAudio, extractAudio, gainAudio, joinPair, mixAudio, parseMixTracks, remuxAudio, trimVideo } from "./media"
 
 const DEVICES = [
   '[in#0 @ 000001] "Owl Lite Camera" (none)',
@@ -38,14 +39,27 @@ const LOUDNESS = [
   "    Peak:      -18.1 dBFS",
 ].join("\n")
 
+const EBUR128 = [
+  "[Parsed_ebur128_0 @ 0] t: 0.0999792  TARGET:-23 LUFS    M:-120.7 S:-120.7     I: -70.0 LUFS       LRA:   0.0 LU  TPK: -38.1 dBFS",
+  "[Parsed_ebur128_0 @ 0] t: 60  M:-15.0 S:-15.0 I: -18.0 LUFS LRA: 9.9 LU TPK: -2.6 dBFS",
+  "Summary:",
+  "  Integrated loudness:",
+  "    I:         -41.8 LUFS",
+  "  Loudness range:",
+  "    LRA:         5.7 LU",
+  "  True peak:",
+  "    Peak:      -2.6 dBFS",
+].join("\n")
+
 function row(overrides: Partial<LevelRow>): LevelRow {
   return { file: "x", snrDb: null, noiseDb: null, voiceDb: null, peakDb: null, lufs: null, lra: null, bodyDb: null, midDb: null, highDb: null, ...overrides }
 }
 
-test("extract keeps the video name and copies the audio stream", () => {
+test("extract keeps the video name, copies the audio stream and can name one", () => {
   const command = extractAudio("/videos/clip one.mp4")
   expect(command.output).toBe("/videos/clip one_audio.m4a")
   expect(command.argv).toEqual(["ffmpeg", "-y", "-i", "/videos/clip one.mp4", "-vn", "-c:a", "copy", "/videos/clip one_audio.m4a"])
+  expect(extractAudio("a/b.mkv", undefined, 2).argv).toContain("0:a:2")
 })
 
 test("remux copies video and encodes the new audio", () => {
@@ -62,6 +76,29 @@ test("denoise copies video and runs the local noise filter", () => {
   expect(command.output).toBe("a/b_denoised.mp4")
   expect(command.argv).toContain("afftdn")
   expect(command.argv).toContain("copy")
+})
+
+test("trim copies every stream from the keyframe before the start", () => {
+  const command = trimVideo("Z:\\clips\\take.mkv", "00:06:26", "00:02:50")
+  expect(command.output).toBe("Z:\\clips\\take_trimmed.mkv")
+  expect(command.argv.slice(0, 8)).toEqual(["ffmpeg", "-y", "-ss", "00:06:26", "-i", "Z:\\clips\\take.mkv", "-t", "00:02:50"])
+  expect(command.argv).toContain("0")
+  expect(command.argv).toContain("copy")
+  expect(command.argv).toContain("make_zero")
+  expect(trimVideo("a/b.mp4", "5").output).toBe("a/b_trimmed.mp4")
+  expect(trimVideo("a/b.mp4", "5").argv).not.toContain("-t")
+})
+
+test("gain encodes the audio and keeps the picture", () => {
+  const video = gainAudio("Z:\\clips\\take.mp4", -6)
+  expect(video.output).toBe("Z:\\clips\\take_gained.mp4")
+  expect(video.argv).toContain("0:v?")
+  expect(video.argv).toContain("volume=-6dB")
+  expect(video.argv).toContain("copy")
+  expect(gainAudio("Z:\\clips\\take.wav", 3).output).toBe("Z:\\clips\\take_gained.m4a")
+  const one = gainAudio("a.mkv", -3, undefined, 2)
+  expect(one.argv).toContain("0:a:2")
+  expect(one.argv).not.toContain("0:a")
 })
 
 test("mix maps selected audio tracks, applies gains and copies video", () => {
@@ -118,14 +155,18 @@ test("a failed probe reports its last error line", () => {
 
 test("loudness parses integrated loudness, range and true peak", () => {
   expect(parseLoudness(LOUDNESS)).toEqual({ lufs: -21.8, lra: 0, peak: -18.1 })
+  expect(parseLoudness(EBUR128)).toEqual({ lufs: -41.8, lra: 5.7, peak: -2.6 })
 })
 
-test("levels commands target a segment or a band", () => {
-  const argv = volumedetectCommand("clip.mkv", true, { start: 5, seconds: 12, filter: "lowpass=f=300" })
+test("levels commands target a segment, a band and a stream", () => {
+  const argv = volumedetectCommand("clip.mkv", true, { start: 5, seconds: 12, filter: "lowpass=f=300", stream: 2 })
   expect(argv).toContain("-ss")
   expect(argv).toContain("5")
+  expect(argv).toContain("-map")
+  expect(argv).toContain("0:a:2")
   expect(argv).toContain("lowpass=f=300,volumedetect")
   expect(argv.at(-1)).toBe("NUL")
+  expect(loudnessCommand("clip.mkv", true, 1)).toContain("0:a:1")
   expect(micCommand("Mic", 5, true).join(" ")).toContain("audio=Mic")
 })
 

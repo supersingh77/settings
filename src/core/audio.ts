@@ -51,18 +51,20 @@ export function micCommand(device: string, seconds: number, windows: boolean): s
 export function volumedetectCommand(
   file: string,
   windows: boolean,
-  options: { start?: number; seconds?: number; filter?: string } = {},
+  options: { start?: number; seconds?: number; filter?: string; stream?: number } = {},
 ): string[] {
   const segment = [
     ...(options.start === undefined ? [] : ["-ss", String(options.start)]),
     ...(options.seconds === undefined ? [] : ["-t", String(options.seconds)]),
   ]
+  const mapping = options.stream === undefined ? [] : ["-map", `0:a:${options.stream}`]
   const filter = options.filter ? options.filter + ",volumedetect" : "volumedetect"
-  return ["ffmpeg", "-hide_banner", "-v", "info", "-i", file, ...segment, "-af", filter, "-f", "null", sink(windows)]
+  return ["ffmpeg", "-hide_banner", "-v", "info", "-i", file, ...mapping, ...segment, "-af", filter, "-f", "null", sink(windows)]
 }
 
-export function loudnessCommand(file: string, windows: boolean): string[] {
-  return ["ffmpeg", "-hide_banner", "-v", "info", "-i", file, "-af", "ebur128=peak=true", "-f", "null", sink(windows)]
+export function loudnessCommand(file: string, windows: boolean, stream?: number): string[] {
+  const mapping = stream === undefined ? [] : ["-map", `0:a:${stream}`]
+  return ["ffmpeg", "-hide_banner", "-v", "info", "-i", file, ...mapping, "-af", "ebur128=peak=true", "-f", "null", sink(windows)]
 }
 
 function level(text: string, key: string): number | null {
@@ -76,13 +78,19 @@ export function parseVolumedetect(text: string): Level {
   return { mean: level(text, "mean_volume"), peak: level(text, "max_volume") }
 }
 
+function summary(text: string): string {
+  const at = text.lastIndexOf("Summary:")
+  return at < 0 ? text : text.slice(at)
+}
+
 export function parseLoudness(text: string): Loudness {
-  const integrated = /\bI:\s+(-?[\d.]+|-inf) LUFS/.exec(text)?.[1]
-  const range = /\bLRA:\s+(-?[\d.]+) LU/.exec(text)?.[1]
+  const body = summary(text)
+  const integrated = /\bI:\s+(-?[\d.]+|-inf) LUFS/.exec(body)?.[1]
+  const range = /\bLRA:\s+(-?[\d.]+) LU/.exec(body)?.[1]
   return {
     lufs: integrated === undefined || integrated === "-inf" ? null : Number(integrated),
     lra: range === undefined ? null : Number(range),
-    peak: level(text, "Peak"),
+    peak: level(body, "Peak"),
   }
 }
 

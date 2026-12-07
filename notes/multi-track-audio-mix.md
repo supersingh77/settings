@@ -32,7 +32,7 @@ ffmpeg -hide_banner -v info -i FILE -map 0:a:1 -af 'ebur128=peak=true' -f null N
 
 Two things decide the mix: how far the mics sit below each other while the user speaks, and how far the desktop audio sits below the voice. The desktop track is recorded hot and usually takes the biggest cut.
 
-`dev media levels` does not carry these numbers. It reports the first progress line of the ebur128 scan instead of its summary, so its loudness columns hold the value the scan started at rather than the measurement. Its signal-to-noise column only means something for a recording that starts quiet.
+`dev media levels FILE --track <index>` measures one audio stream and reports the ebur128 summary as its loudness and range. Without `--track` it measures the default stream, which is not necessarily the one you want. Its signal-to-noise column only means something for a recording that starts quiet.
 
 ## Finding the delay between two mics
 
@@ -56,6 +56,7 @@ Calibrate the measurement on a signal with a known lag before trusting it on a r
 - Compare the two mics over the frames where the user is speaking, not over the whole file. The speaking frames are what the mix is judged on, and a mic that captures less of the session can read far quieter overall than it is in the speech.
 - Keep the desktop audio well under the voice, and remember that the desktop track is recorded hot and clips in the source.
 - Measure the finished mix, not the plan. The integrated loudness and true peak of the result are the only numbers that count.
+- To change the level of a file without mixing, `bun run dev media gain <file> <dB>` applies the same gain to every audio stream; `--track` narrows it to one.
 
 ## Appending a later segment
 
@@ -65,18 +66,22 @@ Concatenating copies the audio of the later file unchanged, so both halves have 
 
 ## Cutting a part out
 
-Mix the whole recording first and cut the mixed file afterwards, so the audio is re-encoded once and the video stays bit-exact. A lossless cut can only start on a keyframe, so the cut lands on the nearest keyframe at or before the requested time.
+Mix the whole recording first and cut the mixed file afterwards, so the audio is re-encoded once and the video stays bit-exact.
+
+`bun run dev media trim <file> <start> [output] [--duration <time>]`
+
+The cut copies every stream. It can only start on a keyframe, so it starts at the nearest keyframe at or before the requested time, and a requested duration can run past by up to one keyframe interval. Omit `--duration` to keep everything from the start.
 
 ## Where the CLI falls short
 
-- `media levels` reports the ebur128 progress line instead of its summary, so its loudness columns never carry a measurement.
 - No verb measures the delay between two tracks. The procedure above is a script away.
-- `media levels` and `media extract` take no `--track`, so a multi-track file can only be measured as its first stream.
 - `media mix` takes the gains but cannot suggest them from the measured levels.
 - `media join` does not check that its two inputs match before copying them, and does not report the video-to-audio offset the re-mux introduces.
 
 ## Related
 
-- `bun run dev media levels <file|folder>` — level report per file
+- `bun run dev media levels <file|folder> [--track <index>]` — level report per file
+- `bun run dev media trim <file> <start> [output] [--duration <time>]` — lossless cut
+- `bun run dev media gain <file> <dB> [output] [--track <index>]` — level change without a mix
 - [Multi-track mix worked examples](media-mix-worked-examples.md) — the measured recipes and their results
 - [OBS Recording Setup](obs-recording-setup.md) — which sources land on which track

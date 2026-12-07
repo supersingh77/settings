@@ -117,7 +117,7 @@ The one minute take lands on -18.0 LUFS with an 11.1 LU range and -6.1 dBFS true
 Cut the mixed file, not the source, so the audio is encoded once and the video stays bit-exact. A copy cannot start mid-frame, so it starts on the nearest keyframe at or before the requested time. In the ten minute take the keyframes sit 4.167 s apart and the last one before the six minute mark is at 358.333 s.
 
 ```powershell
-ffmpeg -hide_banner -v error -y -ss 358.333 -i "Z:\recordings\2026-12-07 05-13-24 - balanced audio mix.mp4" -c copy -avoid_negative_ts make_zero "Z:\recordings\2026-12-07 05-13-24 - balanced audio mix (from 06-00).mp4"
+bun run dev media trim "Z:\recordings\2026-12-07 05-13-24 - balanced audio mix.mp4" 358.333 "Z:\recordings\2026-12-07 05-13-24 - balanced audio mix (from 06-00).mp4"
 ```
 
 The trimmed file measures -17.0 LUFS and -3.0 dBFS true peak, and its video stream is bit-exact against the tail of the source.

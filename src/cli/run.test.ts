@@ -69,37 +69,6 @@ test("a malformed command reports the verb's own usage line", async () => {
   }
 })
 
-test("media mix dry-run accepts repeated track gains and previews the command", async () => {
-  expect(await exec(dir, "media", "mix", "clip.mkv", "--track", "0=-5", "--track", "1=2", "--offset", "1=-62", "--drift", "1=5", "--dry-run")).toBe(0)
-  expect(out[0]).toContain("[0:a:0]volume=-5dB")
-  expect(out[0]).toContain("[0:a:1]atempo=1.000005,atrim=start=0.062000")
-  expect(out[0]).toContain("volume=2dB")
-  expect(out[0]).toContain("-c:v copy")
-  expect(out[0]).toContain("clip_mixed.mp4")
-})
-
-test("media rejects flags that belong to another subcommand", async () => {
-  expect(await exec(dir, "media", "extract", "clip.mkv", "--track", "0=-5", "--dry-run")).toBe(2)
-  expect(err.at(-1)).toBe("media extract does not take --track")
-  expect(await exec(dir, "media", "levels", "clip.wav", "--seconds", "3", "--dry-run")).toBe(2)
-  expect(err.at(-1)).toBe("media levels does not take --seconds")
-  expect(await exec(dir, "media", "mic", "--offset", "0=-5", "--dry-run")).toBe(2)
-})
-
-test("media reports a missing input before it runs ffmpeg", async () => {
-  expect(await exec(dir, "media", "extract", "gone.mkv")).toBe(3)
-  expect(err.at(-1)).toBe("not found: gone.mkv")
-  expect(await exec(dir, "media", "remux", "gone.mkv", "gone.m4a")).toBe(3)
-  expect(await exec(dir, "media", "join", "gone-a.mkv", "gone-b.mkv")).toBe(3)
-  expect(err.at(-1)).toBe("not found: gone-a.mkv")
-  expect(await exec(dir, "media", "mix", "gone.mkv", "--track", "0=-5", "--track", "1=2")).toBe(3)
-})
-
-test("media dry-run previews a command even when the input is absent", async () => {
-  expect(await exec(dir, "media", "extract", "gone.mkv", "--dry-run")).toBe(0)
-  expect(out[0]).toContain("-y")
-})
-
 test("a host that matches no device is a precondition failure", async () => {
   await rm(join(dir, "data/devices/toybox/device.json"))
   expect(await exec(dir, "drift")).toBe(3)

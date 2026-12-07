@@ -62,15 +62,22 @@ Slower, re-encodes, but handles mismatched clips.
 ## Trim — lossless
 
 ```powershell
-# Cut a segment (no re-encode)
-ffmpeg -ss 00:06:26 -i "input.mp4" -to 00:02:50 -c copy -avoid_negative_ts make_zero "output.mp4"
+bun run dev media trim "input.mp4" 00:06:26 "output.mp4" --duration 00:02:50
+```
+
+That copies every stream. A copy cannot start mid-frame, so it starts on the keyframe at or before the start, and the result can run past the requested length by up to one keyframe interval. Omit `--duration` to keep the tail.
+
+The raw equivalent:
+
+```powershell
+ffmpeg -ss 00:06:26 -i "input.mp4" -t 00:02:50 -c copy -avoid_negative_ts make_zero "output.mp4"
 ```
 
 | Parameter | What it does |
 |-----------|-------------|
-| `-ss 00:06:26` | Start at 6 min 26 sec |
-| `-to 00:02:50` | Output length (2 min 50 sec) |
-| `-c copy` | Copy video+audio without re-encoding (instant) |
+| `-ss` | Start position |
+| `-t` | Length to keep |
+| `-c copy` | Copy every stream without re-encoding |
 
 ---
 
@@ -86,6 +93,8 @@ ffmpeg -ss 00:06:26 -i "input.mp4" -to 00:02:50 -c copy -avoid_negative_ts make_
 ## Related
 
 - `bun run dev media join <first> <second> [output]` — lossless concat of two clips
+- `bun run dev media trim <file> <start> [output] [--duration <time>]` — lossless cut
+- `bun run dev media gain <file> <dB> [output] [--track <index>]` — change the audio level, copying the picture
 - `bun run dev media remux <video> <audio> [output]` — put cleaned audio back into the original video, copying the video stream
 - [Multi-track audio mix](multi-track-audio-mix.md) — balancing the separate audio tracks of one recording
 - [Media mix worked examples](media-mix-worked-examples.md) — measured recipes for the OBS recordings

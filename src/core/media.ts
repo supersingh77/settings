@@ -5,6 +5,8 @@ export type MixTrack = { stream: number; gainDb: number; offsetMs?: number; rate
 
 export const AUDIO_BITRATE = "192k"
 
+const VIDEO_CONTAINERS = [".mp4", ".mkv", ".mov"]
+
 function directoryOf(path: string): string {
   const at = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"))
   return at < 0 ? "" : path.slice(0, at)
@@ -21,15 +23,22 @@ function stem(path: string): string {
   return dot <= 0 ? name : name.slice(0, dot)
 }
 
+function extensionOf(path: string): string {
+  const name = baseName(path)
+  const dot = name.lastIndexOf(".")
+  return dot <= 0 ? "" : name.slice(dot).toLowerCase()
+}
+
 function joinPath(directory: string, name: string): string {
   if (directory === "") return name
   const separator = directory.includes("\\") && !directory.includes("/") ? "\\" : "/"
   return directory + separator + name
 }
 
-export function extractAudio(video: string, output?: string): MediaCommand {
+export function extractAudio(video: string, output?: string, stream?: number): MediaCommand {
   const target = output ?? joinPath(directoryOf(video), stem(video) + "_audio.m4a")
-  return { output: target, argv: ["ffmpeg", "-y", "-i", video, "-vn", "-c:a", "copy", target] }
+  const mapping = stream === undefined ? [] : ["-map", `0:a:${stream}`]
+  return { output: target, argv: ["ffmpeg", "-y", "-i", video, ...mapping, "-vn", "-c:a", "copy", target] }
 }
 
 export function remuxAudio(video: string, audio: string, output?: string): MediaCommand {
@@ -50,6 +59,36 @@ export function denoiseAudio(video: string, output?: string): MediaCommand {
     "-map", "0:v:0", "-map", "0:a:0",
     "-c:v", "copy", "-af", "afftdn", "-c:a", "aac", "-b:a", AUDIO_BITRATE,
     "-movflags", "+faststart", target,
+  ]
+  return { output: target, argv }
+}
+
+export function trimVideo(video: string, start: string, duration?: string, output?: string): MediaCommand {
+  const extension = extensionOf(video) || ".mp4"
+  const target = output ?? joinPath(directoryOf(video), stem(video) + "_trimmed" + extension)
+  const length = duration === undefined ? [] : ["-t", duration]
+  return {
+    output: target,
+    argv: ["ffmpeg", "-y", "-ss", start, "-i", video, ...length, "-map", "0", "-c", "copy", "-avoid_negative_ts", "make_zero", target],
+  }
+}
+
+export function gainAudio(file: string, gainDb: number, output?: string, stream?: number): MediaCommand {
+  const extension = VIDEO_CONTAINERS.includes(extensionOf(file)) ? extensionOf(file) : ".m4a"
+  const target = output ?? joinPath(directoryOf(file), stem(file) + "_gained" + extension)
+  const targetExtension = extensionOf(target)
+  const video = VIDEO_CONTAINERS.includes(targetExtension)
+  const mapping = [
+    ...(video ? ["-map", "0:v?"] : []),
+    ...(stream === undefined ? ["-map", "0:a"] : ["-map", `0:a:${stream}`]),
+  ]
+  const faststart = targetExtension === ".mp4" || targetExtension === ".mov" ? ["-movflags", "+faststart"] : []
+  const argv = [
+    "ffmpeg", "-y", "-i", file,
+    ...mapping,
+    ...(video ? ["-c:v", "copy"] : []),
+    "-af", `volume=${gainDb}dB`, "-c:a", "aac", "-b:a", AUDIO_BITRATE,
+    ...faststart, target,
   ]
   return { output: target, argv }
 }
