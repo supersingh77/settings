@@ -87,3 +87,5 @@ ffmpeg -ss 00:06:26 -i "input.mp4" -to 00:02:50 -c copy -avoid_negative_ts make_
 
 - `bun run dev media join <first> <second> [output]` — lossless concat of two clips
 - `bun run dev media remux <video> <audio> [output]` — put cleaned audio back into the original video, copying the video stream
+- [Multi-track audio mix](multi-track-audio-mix.md) — balancing the separate audio tracks of one recording
+- [Media mix worked examples](media-mix-worked-examples.md) — measured recipes for the OBS recordings
