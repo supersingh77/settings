@@ -87,7 +87,12 @@ export function renderDshStop(data: DshStop): string {
 
 export function renderMediaCommand(data: MediaCommandData): string {
   const argv = (data.argv ?? []).join(" ")
-  if (data.dryRun) return argv
+  if (data.dryRun) {
+    return [data.argv, data.argvSecond]
+      .filter((value): value is string[] => value !== undefined)
+      .map((value) => value.join(" "))
+      .join("\n")
+  }
   if (data.code !== undefined) return data.err || `ffmpeg failed: ${argv}`
   return `wrote ${data.output ?? ""}`
 }

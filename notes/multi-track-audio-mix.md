@@ -57,6 +57,7 @@ Calibrate the measurement on a signal with a known lag before trusting it on a r
 - Keep the desktop audio well under the voice, and remember that the desktop track is recorded hot and clips in the source.
 - Measure the finished mix, not the plan. The integrated loudness and true peak of the result are the only numbers that count.
 - To change the level of a file without mixing, `bun run dev media gain <file> <dB>` applies the same gain to every audio stream; `--track` narrows it to one.
+- To target a loudness instead of a measured offset, `bun run dev media normalize <file> [--target <LUFS>]` measures first and applies the result in a second pass.
 
 ## Appending a later segment
 
@@ -76,12 +77,13 @@ The cut copies every stream. It can only start on a keyframe, so it starts at th
 
 - No verb measures the delay between two tracks. The procedure above is a script away.
 - `media mix` takes the gains but cannot suggest them from the measured levels.
-- `media join` does not check that its two inputs match before copying them, and does not report the video-to-audio offset the re-mux introduces.
+- `media join` checks that both inputs carry matching streams, but does not report the video-to-audio offset the re-mux introduces.
 
 ## Related
 
 - `bun run dev media levels <file|folder> [--track <index>]` — level report per file
 - `bun run dev media trim <file> <start> [output] [--duration <time>]` — lossless cut
 - `bun run dev media gain <file> <dB> [output] [--track <index>]` — level change without a mix
+- `bun run dev media normalize <file> [output] [--target <LUFS>] [--track <index>]` — two-pass loudness target
 - [Multi-track mix worked examples](media-mix-worked-examples.md) — the measured recipes and their results
 - [OBS Recording Setup](obs-recording-setup.md) — which sources land on which track

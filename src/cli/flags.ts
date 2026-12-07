@@ -23,6 +23,7 @@ export const VALUE_FLAGS = {
   seconds: "media mic: seconds to record",
   track: "media: audio stream index; mix instead takes audio-index=gain-db, repeatable",
   duration: "media trim: length from the start as seconds or HH:MM:SS",
+  target: "media normalize: loudness target in LUFS, default -18",
   offset: "media mix: audio-index=milliseconds, negative advances the track",
   drift: "media mix: audio-index=ppm, positive speeds the track up",
 } as const satisfies Record<string, string>

@@ -6,6 +6,8 @@ import { realEnv } from "../runtime/env"
 import type { Io } from "./ctx"
 import { run } from "./run"
 
+const PROBE = '{"streams":[{"codec_type":"video","codec_name":"h264","width":1920,"height":1080,"r_frame_rate":"30/1"},{"codec_type":"audio","codec_name":"aac","sample_rate":"48000","channels":2}]}'
+
 let dir: string
 let out: string[]
 let err: string[]
@@ -60,6 +62,23 @@ test("levels dry-run can measure one audio stream", async () => {
   expect(out.join("\n")).toContain("-map 0:a:2")
 })
 
+test("normalize dry-run previews the measurement and the encode", async () => {
+  expect(await exec("media", "normalize", "gone.mkv", "--target", "-16", "--track", "2", "--dry-run")).toBe(0)
+  const lines = (out[0] ?? "").split("\n")
+  expect(lines.length).toBe(2)
+  expect(lines[0]).toContain("loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json")
+  expect(lines[0]).toContain("0:a:2")
+  expect(lines[1]).toContain("measured_I=<measured>")
+  expect(lines[1]).toContain("gone_normalized.mkv")
+})
+
+test("normalize validates its target and keeps it out of other verbs", async () => {
+  expect(await exec("media", "normalize", "gone.mkv", "--target", "0", "--dry-run")).toBe(2)
+  expect(err.at(-1)).toBe("--target needs LUFS from -40 to -5")
+  expect(await exec("media", "gain", "gone.mkv", "-6", "--target", "-16", "--dry-run")).toBe(2)
+  expect(err.at(-1)).toBe("media gain does not take --target")
+})
+
 test("media rejects flags that belong to another subcommand", async () => {
   expect(await exec("media", "remux", "clip.mkv", "clip.m4a", "--track", "0", "--dry-run")).toBe(2)
   expect(err.at(-1)).toBe("media remux does not take --track")
@@ -82,4 +101,39 @@ test("media reports a missing input before it runs ffmpeg", async () => {
 test("media dry-run previews a command even when the input is absent", async () => {
   expect(await exec("media", "extract", "gone.mkv", "--dry-run")).toBe(0)
   expect(out[0]).toContain("-y")
+})
+
+test("join probes both inputs before it writes the list", async () => {
+  const first = join(dir, "first.mp4")
+  const second = join(dir, "second.mp4")
+  await writeFile(first, "x")
+  await writeFile(second, "x")
+  let probes = 0
+  const env = {
+    ...realEnv(dir, () => {}),
+    run: async (cmd: { argv: string[] }) => {
+      if (cmd.argv.some((arg) => arg.includes("ffprobe"))) probes += 1
+      return { code: 0, out: PROBE, err: "" }
+    },
+  }
+  expect(await run(["media", "join", first, second], { root: dir, io: io(), env })).toBe(0)
+  expect(probes).toBe(2)
+})
+
+test("join refuses inputs whose streams differ", async () => {
+  const first = join(dir, "first.mp4")
+  const second = join(dir, "second.mp4")
+  await writeFile(first, "x")
+  await writeFile(second, "x")
+  let probes = 0
+  const env = {
+    ...realEnv(dir, () => {}),
+    run: async (cmd: { argv: string[] }) => {
+      if (!cmd.argv.some((arg) => arg.includes("ffprobe"))) return { code: 0, out: "", err: "" }
+      probes += 1
+      return { code: 0, out: probes === 1 ? PROBE : PROBE.replace("1920", "1280"), err: "" }
+    },
+  }
+  expect(await run(["media", "join", first, second], { root: dir, io: io(), env })).toBe(3)
+  expect(err.at(-1)).toBe("media join: width differs: 1920 vs 1280")
 })

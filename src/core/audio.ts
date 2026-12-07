@@ -1,5 +1,6 @@
 export type Level = { mean: number | null; peak: number | null }
 export type Loudness = { lufs: number | null; lra: number | null; peak: number | null }
+export type Loudnorm = { input_i: string; input_tp: string; input_lra: string; input_thresh: string; offset: string }
 
 export type LevelRow = {
   file: string
@@ -91,6 +92,28 @@ export function parseLoudness(text: string): Loudness {
     lufs: integrated === undefined || integrated === "-inf" ? null : Number(integrated),
     lra: range === undefined ? null : Number(range),
     peak: level(body, "Peak"),
+  }
+}
+
+export function parseLoudnorm(text: string): Loudnorm | null {
+  const start = text.lastIndexOf("{")
+  const end = text.lastIndexOf("}")
+  if (start < 0 || end <= start) return null
+  try {
+    const data = JSON.parse(text.slice(start, end + 1)) as Record<string, unknown>
+    const field = (key: string): string | null => {
+      const value = data[key]
+      return typeof value === "string" || typeof value === "number" ? String(value) : null
+    }
+    const input_i = field("input_i")
+    const input_tp = field("input_tp")
+    const input_lra = field("input_lra")
+    const input_thresh = field("input_thresh")
+    const offset = field("target_offset")
+    if (input_i === null || input_tp === null || input_lra === null || input_thresh === null || offset === null) return null
+    return { input_i, input_tp, input_lra, input_thresh, offset }
+  } catch {
+    return null
   }
 }
 

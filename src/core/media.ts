@@ -5,9 +5,9 @@ export type MixTrack = { stream: number; gainDb: number; offsetMs?: number; rate
 
 export const AUDIO_BITRATE = "192k"
 
-const VIDEO_CONTAINERS = [".mp4", ".mkv", ".mov"]
+export const VIDEO_CONTAINERS = [".mp4", ".mkv", ".mov"]
 
-function directoryOf(path: string): string {
+export function directoryOf(path: string): string {
   const at = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"))
   return at < 0 ? "" : path.slice(0, at)
 }
@@ -17,19 +17,19 @@ function baseName(path: string): string {
   return at < 0 ? path : path.slice(at + 1)
 }
 
-function stem(path: string): string {
+export function stem(path: string): string {
   const name = baseName(path)
   const dot = name.lastIndexOf(".")
   return dot <= 0 ? name : name.slice(0, dot)
 }
 
-function extensionOf(path: string): string {
+export function extensionOf(path: string): string {
   const name = baseName(path)
   const dot = name.lastIndexOf(".")
   return dot <= 0 ? "" : name.slice(dot).toLowerCase()
 }
 
-function joinPath(directory: string, name: string): string {
+export function joinPath(directory: string, name: string): string {
   if (directory === "") return name
   const separator = directory.includes("\\") && !directory.includes("/") ? "\\" : "/"
   return directory + separator + name
@@ -71,26 +71,6 @@ export function trimVideo(video: string, start: string, duration?: string, outpu
     output: target,
     argv: ["ffmpeg", "-y", "-ss", start, "-i", video, ...length, "-map", "0", "-c", "copy", "-avoid_negative_ts", "make_zero", target],
   }
-}
-
-export function gainAudio(file: string, gainDb: number, output?: string, stream?: number): MediaCommand {
-  const extension = VIDEO_CONTAINERS.includes(extensionOf(file)) ? extensionOf(file) : ".m4a"
-  const target = output ?? joinPath(directoryOf(file), stem(file) + "_gained" + extension)
-  const targetExtension = extensionOf(target)
-  const video = VIDEO_CONTAINERS.includes(targetExtension)
-  const mapping = [
-    ...(video ? ["-map", "0:v?"] : []),
-    ...(stream === undefined ? ["-map", "0:a"] : ["-map", `0:a:${stream}`]),
-  ]
-  const faststart = targetExtension === ".mp4" || targetExtension === ".mov" ? ["-movflags", "+faststart"] : []
-  const argv = [
-    "ffmpeg", "-y", "-i", file,
-    ...mapping,
-    ...(video ? ["-c:v", "copy"] : []),
-    "-af", `volume=${gainDb}dB`, "-c:a", "aac", "-b:a", AUDIO_BITRATE,
-    ...faststart, target,
-  ]
-  return { output: target, argv }
 }
 
 function indexedValue(value: string, flag: string, minimum: number, maximum: number): { stream: number; value: number } {

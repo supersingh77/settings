@@ -3,14 +3,18 @@ import { resolve } from "node:path"
 import { Exit, PreconditionError, UsageError, WrongForm } from "../core/errors"
 import type { RunResult } from "../core/facet"
 import * as audio from "../core/audio"
+import { parseLoudnorm, type Loudnorm } from "../core/audio"
 import * as mediaModule from "../core/media"
+import { gainAudio, loudnormMeasure, normalizeAudio } from "../core/media-audio"
+import { probeMismatch } from "../core/media-probe"
 import { ffmpegArgv, isWindows } from "../runtime/media"
 import type { MediaCommandData, MicData, MicReading } from "./contract"
 import { outcome, type Ctx, type Outcome, type Verb } from "./ctx"
 import { measureLevels } from "./media-levels"
+import { probeFile } from "./media-probe"
 import { renderMediaCommand, renderMic } from "./report"
 
-const TRACK_ACTIONS = new Set(["mix", "levels", "extract", "gain"])
+const TRACK_ACTIONS = new Set(["mix", "levels", "extract", "gain", "normalize"])
 const MIC_FLAGS = ["seconds"] as const
 const TIME = /^(?:\d+(?:\.\d+)?|\d{1,2}:\d{1,2}(?::\d{1,2}(?:\.\d+)?)?)$/
 
@@ -51,6 +55,8 @@ async function join(ctx: Ctx, first: string, second: string, output?: string): P
   }
   const problem = await inputProblem([first, second])
   if (problem !== undefined) throw new PreconditionError(problem)
+  const mismatch = probeMismatch(await probeFile(ctx, first), await probeFile(ctx, second))
+  if (mismatch !== undefined) throw new PreconditionError(`media join: ${mismatch}`)
   const entries = [resolve(first), resolve(second)].map((path) => path.replaceAll("\\", "/"))
   try {
     await writeFile(file.list, mediaModule.concatText(entries))
@@ -120,9 +126,40 @@ function gainDb(value: string): number {
   return number
 }
 
+function lufs(ctx: Ctx): number {
+  const raw = ctx.args.values.target?.[0]
+  if (raw === undefined) return -18
+  const value = Number(raw)
+  if (raw.trim() === "" || !Number.isFinite(value) || value < -40 || value > -5) {
+    throw new UsageError("--target needs LUFS from -40 to -5")
+  }
+  return value
+}
+
+async function normalize(ctx: Ctx, file: string, output?: string, stream?: number): Promise<Outcome> {
+  const target = lufs(ctx)
+  const measure = ffmpegArgv(loudnormMeasure(file, target, isWindows() ? "NUL" : "-", stream))
+  if (ctx.args.dryRun) {
+    const placeholder: Loudnorm = { input_i: "<measured>", input_tp: "<measured>", input_lra: "<measured>", input_thresh: "<measured>", offset: "<measured>" }
+    const preview = normalizeAudio(file, target, placeholder, output, stream)
+    return done(Exit.ok, { dryRun: true, output: preview.output, argv: measure, argvSecond: ffmpegArgv(preview.argv) })
+  }
+  const problem = await inputProblem([file])
+  if (problem !== undefined) throw new PreconditionError(problem)
+  const measured = await ctx.env.run({ argv: measure })
+  if (measured.code !== 0) return done(Exit.failed, { code: measured.code, err: measured.err.trim(), argv: measure })
+  const loudness = parseLoudnorm(measured.out + measured.err)
+  if (loudness === null) return done(Exit.failed, { err: "cannot read the loudnorm measurement", argv: measure })
+  if (loudness.input_i === "-inf") return done(Exit.failed, { err: "normalize found no measurable audio", argv: measure })
+  const command = normalizeAudio(file, target, loudness, output, stream)
+  const result = await ctx.env.run({ argv: ffmpegArgv(command.argv) })
+  if (result.code !== 0) return done(Exit.failed, { code: result.code, err: result.err.trim(), argv: ffmpegArgv(command.argv) })
+  return done(Exit.ok, { output: command.output })
+}
+
 const media: Verb = {
   name: "media",
-  usage: "media extract <video> [output] [--track <index>] | remux <video> <audio> [output] | join <first> <second> [output] | denoise <video> [output] | trim <video> <start> [output] [--duration <time>] | mix <video> [output] --track <index>=<gain-db> (at least two) [--offset <index>=<ms>] [--drift <index>=<ppm>] | gain <file> <dB> [output] [--track <index>] | mic [--seconds N] | levels <file|folder> [--track <index>]",
+  usage: "media extract <video> [output] [--track <index>] | remux <video> <audio> [output] | join <first> <second> [output] | denoise <video> [output] | trim <video> <start> [output] [--duration <time>] | mix <video> [output] --track <index>=<gain-db> (at least two) [--offset <index>=<ms>] [--drift <index>=<ppm>] | gain <file> <dB> [output] [--track <index>] | normalize <file> [output] [--target <LUFS>] [--track <index>] | mic [--seconds N] | levels <file|folder> [--track <index>]",
   mutates: "host",
   readOnly: (args) => args.positional[0] === "levels" || args.positional[0] === "mic",
   run: async (ctx): Promise<Outcome> => {
@@ -130,6 +167,7 @@ const media: Verb = {
     if (action !== undefined && action !== "mix") refuseFlags(ctx, action, ["offset", "drift"])
     if (action !== undefined && !TRACK_ACTIONS.has(action)) refuseFlags(ctx, action, ["track"])
     if (action !== undefined && action !== "trim") refuseFlags(ctx, action, ["duration"])
+    if (action !== undefined && action !== "normalize") refuseFlags(ctx, action, ["target"])
     if (action !== undefined && action !== "mic") refuseFlags(ctx, action, MIC_FLAGS)
     if (action === "extract" && rest[0]) return command(ctx, mediaModule.extractAudio(rest[0], rest[1], audioIndex(ctx, "extract")), [rest[0]])
     if (action === "remux" && rest[0] && rest[1]) return command(ctx, mediaModule.remuxAudio(rest[0], rest[1], rest[2]), [rest[0], rest[1]])
@@ -148,8 +186,9 @@ const media: Verb = {
       return command(ctx, mediaModule.mixAudio(rest[0], tracks, rest[1]), [rest[0]])
     }
     if (action === "gain" && rest[0] && rest[1]) {
-      return command(ctx, mediaModule.gainAudio(rest[0], gainDb(rest[1]), rest[2], audioIndex(ctx, "gain")), [rest[0]])
+      return command(ctx, gainAudio(rest[0], gainDb(rest[1]), rest[2], audioIndex(ctx, "gain")), [rest[0]])
     }
+    if (action === "normalize" && rest[0]) return normalize(ctx, rest[0], rest[1], audioIndex(ctx, "normalize"))
     if (action === "mic") return mic(ctx)
     if (action === "levels" && rest[0]) return measureLevels(ctx, rest[0], audioIndex(ctx, "levels"))
     throw new WrongForm()
