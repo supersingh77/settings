@@ -54,8 +54,9 @@ Calibrate the measurement on a signal with a known lag before trusting it on a r
 
 - Put the wired mic where it reaches the target loudness on its own, then set the wireless mic to land near it, at most a few dB under. Two mics at similar levels add their voice coherently and their noise incoherently, so the pair is cleaner than either mic alone.
 - Compare the two mics over the frames where the user is speaking, not over the whole file. The speaking frames are what the mix is judged on, and a mic that captures less of the session can read far quieter overall than it is in the speech.
-- Keep the desktop audio well under the voice, and remember that the desktop track is recorded hot and clips in the source.
+- Keep the desktop audio well under the voice, and remember that the desktop track is often recorded hot and can clip in the source.
 - Measure the finished mix, not the plan. The integrated loudness and true peak of the result are the only numbers that count.
+- Summing a quiet track into a mix lowers the integrated loudness of the result. The loudness gate is relative to the signal being measured, so the sum keeps blocks that the louder track alone excluded, and those quiet blocks pull the mean down. Expect the finished mix to land a couple of LU under the sum of the per-track measurements, and correct the gains after measuring.
 - To change the level of a file without mixing, `bun run dev media gain <file> <dB>` applies the same gain to every audio stream; `--track` narrows it to one.
 - To target a loudness instead of a measured offset, `bun run dev media normalize <file> [--target <LUFS>]` measures first and applies the result in a second pass.
 

@@ -112,6 +112,26 @@ bun run dev media mix "Z:\recordings\2026-12-07 05-13-24.mkv" "Z:\recordings\202
 
 The one minute take lands on -18.0 LUFS with an 11.1 LU range and -6.1 dBFS true peak. The ten minute take lands on -18.0 LUFS with a 22.0 LU range and -3.0 dBFS true peak; its range is wide because the desktop track is the only thing carrying the recording and it is very dynamic.
 
+## Example five: one live mic and a quiet desktop track
+
+This recording runs close to an hour. The wireless headset track is dead again, so there is no second voice to align against: with one live mic there is nothing to correlate, and the mix needs neither an offset nor a drift.
+
+| Track | Integrated | True peak |
+|---|---:|---:|
+| desktop | -22.7 LUFS | -10.9 dBFS |
+| wired mic | -16.6 LUFS | -4.8 dBFS |
+| wireless mic | -70.0 LUFS | -inf dBFS |
+
+The desktop track is recorded quiet here instead of hot, so it starts 6.1 LU under the mic rather than over it. That is the relationship the other examples end up with, so the same shape of mix applies: the mic carries the loudness and the desktop track lands about 9 dB under the voice. The desktop track also fills the gaps, which narrows the range from the 17.1 LU of the mic alone to 12.7 LU.
+
+```powershell
+bun run dev media mix "Z:\recordings\2026-12-08 02-26-13.mkv" "Z:\recordings\2026-12-08 02-26-13 - balanced audio mix.mp4" --track 0=-2.7 --track 1=0.2
+```
+
+The result is -18.0 LUFS integrated, 12.7 LU range and -1.6 dBFS true peak, with the video stream bit-exact against the source.
+
+The first attempt gave the mic -1.9 dB and the desktop -4.8 dB, the pair the per-track measurements suggest, and it measured -20.1 LUFS. Summing a quiet track into a mix lowers the integrated loudness of the result, so the gains have to be corrected against the measured mix rather than predicted from the tracks. The pair above is the corrected one.
+
 ## Cutting a part out of a mix
 
 Cut the mixed file, not the source, so the audio is encoded once and the video stays bit-exact. A copy cannot start mid-frame, so it starts on the nearest keyframe at or before the requested time. In the ten minute take the keyframes sit 4.167 s apart and the last one before the six minute mark is at 358.333 s.
