@@ -44,7 +44,7 @@ The mics are not recorded at the same instant. A wireless headset captures the v
 
 Compare the two envelopes over sliding windows, find the lag in each window, and check whether the lag grows over the session. A growing lag is usually a clock difference between the devices: cancel the growth with `--drift`, then remove what is left with `--offset`.
 
-Inside the mix the speed change comes first and the shift second, so measure the shift on the already-corrected track. A drift moves the stream as well, so a shift measured before the drift is not the shift the mix applies.
+Inside the mix the speed change comes first and the shift second, so measure the shift on the already-corrected track. A drift moves the stream as well, so a shift measured before the drift is not the shift the mix applies. A model of the speed change is still only a model: ffmpeg's atempo moves the stream a few milliseconds further than the arithmetic predicts, so measure the residual lag against the real filter chain and take the shift from that.
 
 A silent track cannot be aligned at all: with no signal to correlate, the best lag wanders over the whole search range and the answer is noise. Check that both tracks carry voice before measuring.
 

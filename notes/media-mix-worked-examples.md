@@ -132,6 +132,30 @@ The result is -18.0 LUFS integrated, 12.7 LU range and -1.6 dBFS true peak, with
 
 The first attempt gave the mic -1.9 dB and the desktop -4.8 dB, the pair the per-track measurements suggest, and it measured -20.1 LUFS. Summing a quiet track into a mix lowers the integrated loudness of the result, so the gains have to be corrected against the measured mix rather than predicted from the tracks. The pair above is the corrected one.
 
+## Example six: a drifting wireless mic and a hot desktop track
+
+All three tracks are live in this one. The desktop track is recorded hot again and clips in the source, and the wireless headset mic trails the wired one by a gap that grows over the session.
+
+| Track | Integrated | True peak |
+|---|---:|---:|
+| desktop | -14.1 LUFS | -1.6 dBFS |
+| wired mic | -17.4 LUFS | -5.5 dBFS |
+| wireless mic | -32.5 LUFS | -5.6 dBFS |
+
+The wireless mic lags the wired one by 50 ms at the start and 62.5 ms at the end, which fits 19.9 ppm of clock error. Correcting that speed error leaves a constant lag of 58.1 ms.
+
+That number is not the offset the mixer applies. ffmpeg's atempo moves the stream 6.2 ms further than the arithmetic predicts, so the shift measured on the corrected track still leaves the wireless mic running ahead of the wired one. Measuring the residual against the real filter chain gives 51.9 ms as the offset that lands flush, and a sweep confirms it: 58.1 ms leaves the wireless mic 6.2 ms ahead, 51.9 ms leaves it flush, and 49.0 ms leaves it 2.9 ms behind.
+
+Over the frames where the wired mic is speaking, the wired mic sits at -19.8 dB and the wireless one at -36.0 dB, a gap of 16.2 dB, and the desktop track sits at -18.2 dB, just above the voice. The wired mic carries the loudness, the wireless mic is lifted to land level with it, and the desktop track takes the biggest cut because it is the hot one.
+
+```powershell
+bun run dev media mix "Z:\recordings\2026-12-10 03-58-14.mkv" "Z:\recordings\2026-12-10 03-58-14 - balanced audio mix.mp4" --track 0=-15.3 --track 1=-3.0 --track 2=13.2 --offset 2=-51.9 --drift 2=19.9
+```
+
+The result is -17.9 LUFS integrated, 8.8 LU range and -2.7 dBFS true peak, with the video stream bit-exact against the source.
+
+The first attempt gave the desktop -14.9 dB, the wired mic -2.6 dB and the wireless mic +13.6 dB with the 58.1 ms offset. It measured -17.6 LUFS, so the loudness was close, but the wireless mic sat 6.2 ms ahead of the wired one and the two voices comb against each other.
+
 ## Cutting a part out of a mix
 
 Cut the mixed file, not the source, so the audio is encoded once and the video stays bit-exact. A copy cannot start mid-frame, so it starts on the nearest keyframe at or before the requested time. In the ten minute take the keyframes sit 4.167 s apart and the last one before the six minute mark is at 358.333 s.
