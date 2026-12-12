@@ -156,6 +156,26 @@ The result is -17.9 LUFS integrated, 8.8 LU range and -2.7 dBFS true peak, with 
 
 The first attempt gave the desktop -14.9 dB, the wired mic -2.6 dB and the wireless mic +13.6 dB with the 58.1 ms offset. It measured -17.6 LUFS, so the loudness was close, but the wireless mic sat 6.2 ms ahead of the wired one and the two voices comb against each other.
 
+## Example seven: a quiet voice and a hot desktop track
+
+This one is short and the voice is quiet in the source: the wired mic sits at -24.7 LUFS while the desktop track is recorded hot and clips in the source.
+
+| Track | Integrated | True peak |
+|---|---:|---:|
+| desktop | -19.8 LUFS | -0.3 dBFS |
+| wired mic | -24.7 LUFS | -6.1 dBFS |
+| wireless mic | -46.0 LUFS | -23.5 dBFS |
+
+The wireless mic lags the wired one by about 75 ms and holds that lag. The per-window lag scatters over 25 ms on a recording this short, so the fitted clock error sits inside the scatter and no drift is applied. Over the frames where the wired mic is speaking, the wired mic sits at -26.6 dB, the wireless one at -49.6 dB and the desktop track at -22.3 dB, above the voice.
+
+The voice needs lifting and the desktop needs cutting, so the gains move in opposite directions. The wireless mic is far enough below the wired one that levelling the two would need more lift than one track accepts, so it lands a few dB under the wired mic instead.
+
+```powershell
+bun run dev media mix "Z:\recordings\2026-12-12 07-02-29.mkv" "Z:\recordings\2026-12-12 07-02-29 - balanced audio mix.mp4" --track 0=-7.9 --track 1=6.0 --track 2=24 --offset 2=-74.5
+```
+
+The result is -17.9 LUFS integrated, 6.1 LU range and -3.0 dBFS true peak, with the video stream bit-exact against the source.
+
 ## Cutting a part out of a mix
 
 Cut the mixed file, not the source, so the audio is encoded once and the video stays bit-exact. A copy cannot start mid-frame, so it starts on the nearest keyframe at or before the requested time. In the ten minute take the keyframes sit 4.167 s apart and the last one before the six minute mark is at 358.333 s.

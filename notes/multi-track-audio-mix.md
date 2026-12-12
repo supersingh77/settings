@@ -48,11 +48,11 @@ Inside the mix the speed change comes first and the shift second, so measure the
 
 A silent track cannot be aligned at all: with no signal to correlate, the best lag wanders over the whole search range and the answer is noise. Check that both tracks carry voice before measuring.
 
-Calibrate the measurement on a signal with a known lag before trusting it on a recording. Delay one track by a round amount, run the same procedure, and confirm the number comes back.
+Calibrate the measurement on a signal with a known lag before trusting it on a recording. Delay one track by a round amount, run the same procedure, and confirm the number comes back. On a short recording the lag measurement scatters over several milliseconds from window to window, so a fitted clock error can be noise: apply a drift only when the lag grows by more than that scatter.
 
 ## Choosing the gains
 
-- Put the wired mic where it reaches the target loudness on its own, then set the wireless mic to land near it, at most a few dB under. Two mics at similar levels add their voice coherently and their noise incoherently, so the pair is cleaner than either mic alone.
+- Put the wired mic where it reaches the target loudness on its own, then set the wireless mic to land near it, at most a few dB under. Two mics at similar levels add their voice coherently and their noise incoherently, so the pair is cleaner than either mic alone. When the wireless mic sits far below the wired one, levelling the two can need more lift than one track accepts, and it lands a few dB under instead.
 - Compare the two mics over the frames where the user is speaking, not over the whole file. The speaking frames are what the mix is judged on, and a mic that captures less of the session can read far quieter overall than it is in the speech.
 - Keep the desktop audio well under the voice, and remember that the desktop track is often recorded hot and can clip in the source.
 - Measure the finished mix, not the plan. The integrated loudness and true peak of the result are the only numbers that count.
