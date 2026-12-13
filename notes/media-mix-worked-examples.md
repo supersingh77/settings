@@ -176,6 +176,46 @@ bun run dev media mix "Z:\recordings\2026-12-12 07-02-29.mkv" "Z:\recordings\202
 
 The result is -17.9 LUFS integrated, 6.1 LU range and -3.0 dBFS true peak, with the video stream bit-exact against the source.
 
+## Example eight: a long session with a continuous desktop bed
+
+This one runs close to an hour, and the desktop track behaves differently from the examples above. It is not a track that comes and goes with the voice but a bed under the whole session, while the voice arrives in bursts.
+
+| Track | Integrated | True peak |
+|---|---:|---:|
+| desktop | -17.4 LUFS | 0.7 dBFS |
+| wired mic | -23.7 LUFS | -4.9 dBFS |
+| wireless mic | -36.2 LUFS | 0.3 dBFS |
+
+The voice is quiet and peaky at the same time. Over the frames where the wired mic is at or above its own 90th percentile it sits at -29.7 dB, while its loudest instants reach -4.9 dBFS. The desktop bed sits at -26.5 dB over those same frames, above the voice, so the voice takes the large lift and the bed stays under it. The desktop also clips in the source, so it takes the biggest cut of the three.
+
+The wireless mic trails the wired one and the gap grows over the session, which fits 13 ppm of clock error. As in the example above the flush offset is not the one the arithmetic gives: 60 ms leaves the wireless mic ahead of the wired one and 57.5 ms is the flush value.
+
+```powershell
+bun run dev media mix "Z:\recordings\2026-12-14 01-20-27.mkv" "Z:\recordings\2026-12-14 01-20-27 - balanced audio mix.mp4" --track 0=-2.3 --track 1=11.6 --track 2=22.4 --offset 2=-57.5 --drift 2=13
+```
+
+The result is -18.9 LUFS integrated, 10.4 LU range and -2.0 dBFS true peak, with the video stream bit-exact against the source.
+
+The first attempt gave the desktop -9.9 dB, the wired mic 4.0 dB and the wireless mic 14.8 dB. The balance was right and the voice sat 10 dB above the bed, but the mix measured -25.6 LUFS. The sum integrates lower than the sum of its parts here, because the bed keeps blocks above the loudness gate that the voice alone excluded, and those quiet blocks pull the mean down. Lifting all three tracks by the same 7.6 dB keeps the balance and lands the mix on target.
+
+## Example nine: a dead desktop track and two live mics
+
+The desktop track of this recording is digital silence, so the mix names only the two microphones and the video stream stays bit-exact without it.
+
+| Track | Integrated | True peak |
+|---|---:|---:|
+| desktop | -70.0 LUFS | -inf dBFS |
+| wired mic | -22.7 LUFS | -5.0 dBFS |
+| wireless mic | -38.6 LUFS | -5.7 dBFS |
+
+The wireless mic sits 17.6 dB below the wired one over the speaking frames, so it takes a large lift to land near it. It trails the wired mic by about 108 ms, with a small clock error of 15 ppm, and the flush offset is 96.5 ms rather than the 104 ms the arithmetic gives.
+
+```powershell
+bun run dev media mix "Z:\recordings\2026-12-14 02-23-26.mkv" "Z:\recordings\2026-12-14 02-23-26 - balanced audio mix.mp4" --track 1=3.7 --track 2=18.3 --offset 2=-96.5 --drift 2=15
+```
+
+The result is -18.0 LUFS integrated, 11.1 LU range and -2.7 dBFS true peak, with the video stream bit-exact against the source.
+
 ## Cutting a part out of a mix
 
 Cut the mixed file, not the source, so the audio is encoded once and the video stays bit-exact. A copy cannot start mid-frame, so it starts on the nearest keyframe at or before the requested time. In the ten minute take the keyframes sit 4.167 s apart and the last one before the six minute mark is at 358.333 s.
