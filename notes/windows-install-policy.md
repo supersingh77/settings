@@ -1,5 +1,5 @@
 ---
-refs: data/devices/desktop/device.json, data/devices/desktop/tasks.json, data/devices/windows-laptop/device.json
+refs: data/devices/desktop/device.json, data/devices/desktop/tasks.json, data/devices/desktop/state/winget.jsonl, data/devices/windows-laptop/device.json
 ---
 
 # Windows software install policy
@@ -14,4 +14,5 @@ refs: data/devices/desktop/device.json, data/devices/desktop/tasks.json, data/de
 ## Desktop image
 
 - `--scope machine` fails with `0x80070005`; default-scope winget installs still land in Program Files. `winget source update` fails with "Failed to open the predefined source".
+- An MSI package installs from the agent shell once its elevation prompt is approved, and the install folder can carry the major version, as `Program Files\Audacity 4` does.
 - Excluded by request: Razer Synapse, MCHOSE Hub, vJoy.
