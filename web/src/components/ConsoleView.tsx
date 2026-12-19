@@ -1,12 +1,13 @@
-import { Play } from "lucide-react"
+import { Check, Copy, Play } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { api, type ApiResult, type Describe } from "../api"
-import { Card, Heading, Pre, Segmented, Th, primaryButton } from "./ui"
+import { Card, Heading, Pre, Segmented, Th, ghostButton, primaryButton } from "./ui"
 
 const presets: { label: string; argv: string[] }[] = [
   { label: "describe --json", argv: ["describe", "--json"] },
   { label: "check", argv: ["check"] },
   { label: "drift", argv: ["drift"] },
+  { label: "media mic", argv: ["media", "mic", "--seconds", "3"] },
   { label: "inbox list", argv: ["inbox", "list"] },
   { label: "outbox list", argv: ["outbox", "list"] },
   { label: "update --dry-run", argv: ["update", "--dry-run"] },
@@ -29,19 +30,27 @@ export function ConsoleView({ describe, initial }: { describe: Describe; initial
   const [result, setResult] = useState<ApiResult | undefined>()
   const [mode, setMode] = useState<"text" | "json">("text")
   const [busy, setBusy] = useState(false)
-  const started = useRef(false)
+  const [copied, setCopied] = useState(false)
+  const [history, setHistory] = useState<string[]>([])
+  const [histAt, setHistAt] = useState(-1)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const lastInitial = useRef<string | undefined>(undefined)
 
   async function execute(argv: string[]) {
     if (argv.length === 0) return
+    const cmd = argv.join(" ")
     setBusy(true)
-    setLine(argv.join(" "))
+    setLine(cmd)
+    setHistory((prev) => (prev[0] === cmd ? prev : [cmd, ...prev.slice(0, 19)]))
+    setHistAt(-1)
     setResult(await api.run(argv))
     setBusy(false)
   }
 
   useEffect(() => {
-    if (initial && !started.current) {
-      started.current = true
+    const key = initial?.join(" ")
+    if (initial && key !== lastInitial.current) {
+      lastInitial.current = key
       void execute(initial)
     }
   }, [initial])
@@ -65,10 +74,27 @@ export function ConsoleView({ describe, initial }: { describe: Describe; initial
           <div className="flex-1 flex items-center bg-[#0B0D10] border border-[#232834] rounded-md focus-within:border-[#2563EB]">
             <span className="pl-3 pr-2 font-mono text-sm text-[#94A3B8] select-none">dev</span>
             <input
+              ref={inputRef}
               className="flex-1 bg-transparent py-1.5 pr-3 font-mono text-sm text-[#F1F5F9] outline-none focus-visible:outline-none"
               value={line}
               spellCheck={false}
-              onChange={(event) => setLine(event.target.value)}
+              onChange={(event) => {
+                setLine(event.target.value)
+                setHistAt(-1)
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "ArrowUp" && history.length > 0) {
+                  event.preventDefault()
+                  const next = Math.min(histAt + 1, history.length - 1)
+                  setHistAt(next)
+                  setLine(history[next] ?? line)
+                } else if (event.key === "ArrowDown" && histAt >= 0) {
+                  event.preventDefault()
+                  const next = histAt - 1
+                  setHistAt(next)
+                  setLine(next < 0 ? "" : (history[next] ?? ""))
+                }
+              }}
             />
           </div>
           <button type="submit" disabled={busy} className={`${primaryButton} flex items-center gap-1.5`}>
@@ -94,15 +120,29 @@ export function ConsoleView({ describe, initial }: { describe: Describe; initial
             <div className={`text-sm font-medium font-mono ${exitColor(result.code)}`}>
               Exit {result.code} · {describe.exit[String(result.code)] ?? "unknown"}
             </div>
-            <Segmented
-              label="Output format"
-              value={mode}
-              onChange={setMode}
-              options={[
-                { id: "text", label: "Text" },
-                { id: "json", label: "JSON" },
-              ]}
-            />
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                className={`${ghostButton} flex items-center gap-1`}
+                onClick={() => {
+                  void navigator.clipboard?.writeText(mode === "text" ? text : json)
+                  setCopied(true)
+                  setTimeout(() => setCopied(false), 1500)
+                }}
+              >
+                {copied ? <Check className="w-3.5 h-3.5 text-[#86EFAC]" /> : <Copy className="w-3.5 h-3.5" />}
+                {copied ? "Copied" : "Copy"}
+              </button>
+              <Segmented
+                label="Output format"
+                value={mode}
+                onChange={setMode}
+                options={[
+                  { id: "text", label: "Text" },
+                  { id: "json", label: "JSON" },
+                ]}
+              />
+            </div>
           </div>
           <Pre className="max-h-[420px]">{mode === "text" ? text : json}</Pre>
         </div>
@@ -123,7 +163,10 @@ export function ConsoleView({ describe, initial }: { describe: Describe; initial
               <tr
                 key={verb.name}
                 className="hover:bg-[#171B23] cursor-pointer transition-colors"
-                onClick={() => setLine(verb.name + (verb.mutates === "host" ? " --dry-run" : " "))}
+                onClick={() => {
+                  setLine(verb.name + (verb.mutates === "host" ? " --dry-run" : " "))
+                  inputRef.current?.focus()
+                }}
               >
                 <td className="py-2.5 px-4 font-mono text-xs text-[#F1F5F9] whitespace-nowrap align-top">{verb.name}</td>
                 <td className="py-2.5 px-4 font-mono text-xs text-[#94A3B8] break-words">{verb.usage}</td>
