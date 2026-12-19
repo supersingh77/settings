@@ -1,5 +1,5 @@
 ---
-refs: src/core/media.ts, src/core/audio.ts, src/core/media-align.ts, src/core/media-plan.ts, src/cli/media.ts, obs:output.recTracks, obs:output.track2Name, obs:output.track4Name
+refs: src/core/media.ts, src/core/audio.ts, src/core/media-align.ts, src/core/media-balance.ts, src/core/media-plan.ts, src/cli/media.ts, obs:output.recTracks, obs:output.track2Name, obs:output.track4Name
 ---
 
 # Multi-track audio mix
@@ -8,17 +8,20 @@ refs: src/core/media.ts, src/core/audio.ts, src/core/media-align.ts, src/core/me
 
 ## Workflow
 
-1. **Plan:** `bun run dev media plan <file> [--target -18]` probes stream titles, measures each stream's `ebur128` loudness and true peak, aligns live mics with `alignEnvelopes`, and prints a ready-to-run `media mix` (or `media gain`) command.
+1. **Plan:** `bun run dev media plan <file> [--target -18]` probes stream titles, measures each stream's `ebur128` loudness and true peak, aligns live mics, renders a trial sum, shifts every gain by the same amount until that trial lands on the target, and prints a ready-to-run `media mix` (or `media gain`) command.
 2. **Mix:** `bun run dev media mix <video> [output] --track <index>=<gain-db> ... [--offset <index>=<ms>] [--drift <index>=<ppm>]` copies video losslessly and sums audio through `alimiter=limit=0.70` (~-3.1 dBFS).
 3. **Verify:** `bun run dev media levels <output>` checks integrated loudness, range, and true peak (`tp`).
 
-Use `bun run dev media align <file> --track <ref> --track <target>` to measure `--offset` and `--drift` directly between two streams.
+Use `bun run dev media align <file> --track <ref> --track <target>` to measure `--offset` and `--drift` directly between two streams. It renders the target through the mix's own filter chain, measures the lag left over at the start of the file, and reports an offset that lands flush, with that leftover as `residual`.
 
 ## Rules of thumb
 
 - **Stream indices:** `--track` uses the 0-based audio stream index, not the OBS track number.
-- **Why envelope alignment:** OBS applies noise suppression per source, so waveform cross-correlation fails; centred RMS envelopes agree. Short recordings scatter, so `media align` only emits `--drift` when growth exceeds residual scatter.
-- **Speaking frames vs integrated LUFS:** A noisy mic or a track with only a short burst can read hotter in integrated LUFS than it sounds over speech. Adjust the suggested gains after listening or measuring the output.
+- **Why envelope alignment:** OBS applies noise suppression per source, so waveform cross-correlation fails; centred RMS envelopes agree.
+- **Measure a wide band:** A narrow band follows the voice's pitch pulses, and those can sit several milliseconds away from the broadband delay that comb filtering follows. `media align` measures a wider band than the loudness tools need.
+- **Drift needs a clear trend:** A wandering lag is noise, not a clock error. `media align` emits `--drift` only when the fitted trend outruns the scatter and stands clear of its own error, so short recordings keep no drift.
+- **Speaking frames vs integrated LUFS:** A noisy mic or a track with only a short burst can read hotter in integrated LUFS than it sounds over speech. `media plan` therefore compares a second mic with the first over the first mic's speaking frames, and still adjusts the suggested gains after listening or measuring the output.
+- **Aligned offsets need the chain:** The raw correlation lag is not the offset that lands flush, because `atempo` and `atrim` shift the audio before it is summed. `media align` re-measures the target through the same chain and corrects the offset it reports, so prefer it over hand arithmetic. Both the offset and the leftover are anchored at the start of the file, because that is where the trim is applied.
 - **Limiter and summing:** Pulling all gains down by `X` dB on a mix sitting against the limiter reduces integrated loudness by less than `X` dB. Summing a continuous quiet bed lowers integrated loudness because the loudness gate keeps quieter blocks.
 - **Appending and cutting:** Mix segments with the same recipe before `dev media join` (which reports the AAC priming video-to-audio offset). Mix the full file before `dev media trim` so audio is encoded once and video stays bit-exact.
 

@@ -1,11 +1,13 @@
 export const ALIGN_SAMPLE_RATE = 1000
+export const ALIGN_RENDER_RATE = 4000
 const MAX_LAG_MS = 500
-const ENV_WINDOW_MS = 20
+const ENV_WINDOW_MS = 10
 const SILENCE_PEAK = 1e-4
 const MIN_WINDOW_CORR = 0.5
 const WINDOW_MS = 15000
 const WINDOW_COUNT = 20
 const MIN_WINDOWS_FOR_DRIFT = 6
+const MIN_DRIFT_SIGMA = 3
 
 export type AlignResult = {
   silent?: "ref" | "target" | "both"
@@ -19,23 +21,26 @@ export function envelopeCommand(file: string, stream: number, output: string): s
   return [
     "ffmpeg", "-hide_banner", "-v", "error", "-y",
     "-i", file, "-map", `0:a:${stream}`,
-    "-ac", "1", "-ar", String(ALIGN_SAMPLE_RATE), "-f", "f32le", output,
+    "-ac", "1", "-ar", String(ALIGN_RENDER_RATE), "-f", "f32le", output,
   ]
 }
 
-export function rmsEnvelope(pcm: Float32Array, windowSamples = ENV_WINDOW_MS): Float32Array {
+export function rmsEnvelope(pcm: Float32Array, sampleRate = ALIGN_RENDER_RATE): Float32Array {
   const n = pcm.length
   if (n === 0) return new Float32Array(0)
-  const w = Math.max(1, Math.min(windowSamples, n))
+  const w = Math.max(1, Math.min(Math.round((ENV_WINDOW_MS / 1000) * sampleRate), n))
+  const stride = Math.max(1, Math.round(sampleRate / ALIGN_SAMPLE_RATE))
   const prefix = new Float64Array(n + 1)
   for (let i = 0; i < n; i++) {
     const sample = pcm[i] ?? 0
     prefix[i + 1] = (prefix[i] ?? 0) + sample * sample
   }
-  const out = new Float32Array(n)
+  const count = Math.max(0, Math.floor(n / stride))
+  const out = new Float32Array(count)
   const half = Math.floor(w / 2)
-  for (let i = 0; i < n; i++) {
-    const lo = Math.max(0, i - half)
+  for (let i = 0; i < count; i++) {
+    const centre = i * stride
+    const lo = Math.max(0, centre - half)
     const hi = Math.min(n, lo + w)
     const sum = (prefix[hi] ?? 0) - (prefix[lo] ?? 0)
     out[i] = Math.sqrt(sum / Math.max(1, hi - lo))
@@ -52,7 +57,7 @@ function peakOf(values: Float32Array): number {
   return max
 }
 
-function correlateSlice(
+export function correlateSlice(
   ref: Float32Array,
   target: Float32Array,
   start: number,
@@ -100,11 +105,19 @@ function correlateSlice(
   return { lag: bestLag, corr: Math.max(0, Math.round(bestCorr * 1000) / 1000) }
 }
 
-function fitDrift(
+export type LagFit = {
+  interceptMs: number
+  slopeMsPerSec: number
+  slopeErrorMsPerSec: number
+  scatterMs: number
+  windows: number
+}
+
+export function fitLag(
   ref: Float32Array,
   target: Float32Array,
   maxLag: number,
-): { offsetMs: number; driftPpm: number } | null {
+): LagFit | null {
   const length = Math.min(ref.length, target.length)
   if (length < WINDOW_MS * MIN_WINDOWS_FOR_DRIFT) return null
   const step = Math.floor((length - WINDOW_MS) / Math.max(1, WINDOW_COUNT - 1))
@@ -141,10 +154,17 @@ function fitDrift(
     sse += err * err
   }
   const scatter = Math.sqrt(sse / Math.max(1, n - 2))
-  const growth = Math.abs(slope * (length / ALIGN_SAMPLE_RATE))
-  const driftPpm = Math.round(slope * 1000)
-  if (growth <= scatter * 2 || driftPpm === 0) return null
-  return { offsetMs: Math.round(-intercept * 10) / 10, driftPpm }
+  const slopeError = scatter / Math.sqrt(sTT)
+  return { interceptMs: intercept, slopeMsPerSec: slope, slopeErrorMsPerSec: slopeError, scatterMs: scatter, windows: n }
+}
+
+export function lagIntercept(ref: Float32Array, target: Float32Array, maxLagMs = MAX_LAG_MS): number | null {
+  const fit = fitLag(ref, target, maxLagMs)
+  return fit === null ? null : Math.round(fit.interceptMs * 10) / 10
+}
+
+export function correctedOffset(offsetMs: number, residualMs: number): number {
+  return Math.round((offsetMs - residualMs) * 10) / 10
 }
 
 export function alignEnvelopes(ref: Float32Array, target: Float32Array, maxLagMs = MAX_LAG_MS): AlignResult {
@@ -162,10 +182,15 @@ export function alignEnvelopes(ref: Float32Array, target: Float32Array, maxLagMs
     }
   }
   const global = correlateSlice(ref, target, 0, length, maxLagMs)
-  const drift = fitDrift(ref, target, maxLagMs)
+  const fit = fitLag(ref, target, maxLagMs)
+  const intercept = fit ? fit.interceptMs : global.lag
+  const growth = fit ? Math.abs(fit.slopeMsPerSec * (length / ALIGN_SAMPLE_RATE)) : 0
+  const driftPpm = fit ? Math.round(fit.slopeMsPerSec * 1000) : 0
+  const clear = fit !== null && Math.abs(fit.slopeMsPerSec) >= MIN_DRIFT_SIGMA * fit.slopeErrorMsPerSec
+  const drift = fit && clear && growth > fit.scatterMs * 2 && driftPpm !== 0 ? driftPpm : null
   return {
-    offsetMs: drift ? drift.offsetMs : -global.lag,
-    driftPpm: drift ? drift.driftPpm : null,
+    offsetMs: Math.round(-intercept * 10) / 10,
+    driftPpm: drift,
     correlation: global.corr,
     durationSec,
   }

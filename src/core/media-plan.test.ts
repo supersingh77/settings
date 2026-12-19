@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { classifyTrack, planMix, type MeasuredTrack } from "./media-plan"
+import { classifyTrack, planCommand, planMix, shiftGains, type MeasuredTrack } from "./media-plan"
 
 const TRACKS: MeasuredTrack[] = [
   { stream: 0, title: "desktop", lufs: -70, lra: 0, truePeak: null },
@@ -22,6 +22,22 @@ test("planMix skips silent tracks and builds a mix command with alignments", () 
   expect(plan.tracks[1]?.gainDb).toBe(1)
   expect(plan.tracks[2]?.gainDb).toBe(15.3)
   expect(plan.command).toBe('bun run dev media mix "rec.mkv" --track 1=1 --track 2=15.3 --offset 2=-46.3 --drift 2=12')
+})
+
+test("planMix sets the second mic from the speaking frames when it has them", () => {
+  const gaps = new Map([[2, 17.6]])
+  const plan = planMix("rec.mkv", TRACKS, -18, new Map(), gaps)
+  expect(plan.tracks[1]?.gainDb).toBe(1)
+  expect(plan.tracks[2]?.gainDb).toBe(15.6)
+})
+
+test("shiftGains moves every live track by the same amount", () => {
+  const plan = planMix("rec.mkv", TRACKS, -18)
+  const shifted = shiftGains(plan.tracks, -1.7)
+  expect(shifted[0]?.gainDb).toBeNull()
+  expect(shifted[1]?.gainDb).toBe(-0.7)
+  expect(shifted[2]?.gainDb).toBe(13.6)
+  expect(planCommand("rec.mkv", shifted)).toBe('bun run dev media mix "rec.mkv" --track 1=-0.7 --track 2=13.6')
 })
 
 test("planMix suggests media gain when only one track is live", () => {

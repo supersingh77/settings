@@ -23,6 +23,9 @@ export type MixPlan = {
 
 const DESKTOP_TITLE = /\b(desktop|system|game|music|browser|pc)\b/i
 const SILENT_LUFS = -69
+const MIC_UNDER_DB = 3
+const DESKTOP_UNDER_DB = 12
+const SECOND_MIC_UNDER_DB = 2
 
 function clampGain(db: number): number {
   return Math.round(Math.max(-60, Math.min(24, db)) * 10) / 10
@@ -40,56 +43,58 @@ export function planMix(
   measured: readonly MeasuredTrack[],
   targetLufs = -18,
   alignments: ReadonlyMap<number, { offsetMs: number | null; driftPpm: number | null }> = new Map(),
+  gaps: ReadonlyMap<number, number> = new Map(),
 ): MixPlan {
   const roles = measured.map((track) => classifyTrack(track, measured.length))
   const liveMics = measured.filter((_, i) => roles[i] === "mic")
-  const liveTracks = measured.filter((_, i) => roles[i] !== "silent")
   const micHeadroom = liveMics.length >= 2 ? -1 : 0
+  const primaryGain = clampGain(targetLufs + micHeadroom - (liveMics[0]?.lufs ?? 0))
   const tracks: PlannedTrack[] = measured.map((track, i) => {
     const role = roles[i] ?? "silent"
     if (role === "silent" || track.lufs === null) return { ...track, role, gainDb: null }
     if (role === "desktop") {
-      const desktopTarget = liveMics.length > 0 ? targetLufs - 12 : targetLufs
-      return { ...track, role, gainDb: clampGain(desktopTarget - track.lufs) }
+      return { ...track, role, gainDb: clampGain(targetLufs - DESKTOP_UNDER_DB - track.lufs) }
     }
     const isPrimary = liveMics[0]?.stream === track.stream
     const align = isPrimary ? undefined : alignments.get(track.stream)
-    const desired = targetLufs + micHeadroom + (isPrimary ? 0 : -2)
+    const gap = gaps.get(track.stream)
+    const gainDb = isPrimary
+      ? primaryGain
+      : gap === undefined
+        ? clampGain(targetLufs + micHeadroom - SECOND_MIC_UNDER_DB - track.lufs)
+        : clampGain(primaryGain + gap - MIC_UNDER_DB)
     return {
       ...track,
       role,
-      gainDb: clampGain(desired - track.lufs),
+      gainDb,
       offsetMs: align?.offsetMs ?? undefined,
       driftPpm: align?.driftPpm ?? undefined,
     }
   })
-  const command = buildSuggestedCommand(file, tracks, liveTracks, targetLufs)
-  return { targetLufs, tracks, command }
+  return { targetLufs, tracks, command: planCommand(file, tracks) }
 }
 
-function buildSuggestedCommand(
-  file: string,
-  tracks: readonly PlannedTrack[],
-  liveTracks: readonly MeasuredTrack[],
-  targetLufs: number,
-): string {
+export function planCommand(file: string, tracks: readonly PlannedTrack[]): string {
   const quoted = `"${file}"`
-  if (liveTracks.length === 0) return `# no measurable audio in ${quoted}`
-  if (liveTracks.length === 1) {
-    const only = tracks.find((t) => t.stream === liveTracks[0]?.stream)
-    return `bun run dev media gain ${quoted} ${only?.gainDb ?? 0} --track ${only?.stream ?? 0}`
+  const live = tracks.filter((track) => track.role !== "silent" && track.gainDb !== null)
+  if (live.length === 0) return `# no measurable audio in ${quoted}`
+  if (live.length === 1) {
+    const only = live[0]!
+    return `bun run dev media gain ${quoted} ${only.gainDb ?? 0} --track ${only.stream}`
   }
-  const active = tracks.filter((t) => t.role !== "silent" && t.gainDb !== null)
   const parts = [`bun run dev media mix ${quoted}`]
-  for (const t of active) parts.push(`--track ${t.stream}=${t.gainDb}`)
-  for (const t of active) {
-    if (t.offsetMs !== undefined && t.offsetMs !== null && t.offsetMs !== 0) {
-      parts.push(`--offset ${t.stream}=${t.offsetMs}`)
+  for (const track of live) parts.push(`--track ${track.stream}=${track.gainDb}`)
+  for (const track of live) {
+    if (track.offsetMs !== undefined && track.offsetMs !== null && track.offsetMs !== 0) {
+      parts.push(`--offset ${track.stream}=${track.offsetMs}`)
     }
-    if (t.driftPpm !== undefined && t.driftPpm !== null && t.driftPpm !== 0) {
-      parts.push(`--drift ${t.stream}=${t.driftPpm}`)
+    if (track.driftPpm !== undefined && track.driftPpm !== null && track.driftPpm !== 0) {
+      parts.push(`--drift ${track.stream}=${track.driftPpm}`)
     }
   }
-  void targetLufs
   return parts.join(" ")
+}
+
+export function shiftGains(tracks: readonly PlannedTrack[], deltaDb: number): PlannedTrack[] {
+  return tracks.map((track) => (track.gainDb === null ? track : { ...track, gainDb: clampGain(track.gainDb + deltaDb) }))
 }

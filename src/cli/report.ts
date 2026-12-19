@@ -126,7 +126,8 @@ export function renderAlign(data: AlignData): string {
   if (data.dryRun) return join((data.argvs ?? []).map((argv) => argv.join(" ")))
   if (data.silent) return `${data.file}  track ${data.refTrack} vs ${data.targetTrack}  silent (${data.silent})`
   const drift = data.driftPpm === null || data.driftPpm === undefined ? "" : `  --drift ${data.targetTrack}=${data.driftPpm}`
-  return `${data.file}  --offset ${data.targetTrack}=${data.offsetMs ?? "n/a"}${drift}  corr=${data.correlation ?? "n/a"}  (${data.durationSec ?? 0}s)`
+  const residual = data.residualMs === null || data.residualMs === undefined ? "" : `  residual=${data.residualMs}ms`
+  return `${data.file}  --offset ${data.targetTrack}=${data.offsetMs ?? "n/a"}${drift}  corr=${data.correlation ?? "n/a"}${residual}  (${data.durationSec ?? 0}s)`
 }
 
 export function renderPlan(data: PlanData): string {
@@ -137,5 +138,6 @@ export function renderPlan(data: PlanData): string {
     const tp = dbfs(t.truePeak)
     return `track ${name}  [${t.role}]  lufs=${t.lufs ?? "n/a"}  tp=${tp}  -> ${gain}`
   })
-  return join([...rows, data.command ?? ""])
+  const measured = data.predictedLufs === null || data.predictedLufs === undefined ? "" : `mix measures ${data.predictedLufs} LUFS`
+  return join([...rows, measured, data.command ?? ""])
 }

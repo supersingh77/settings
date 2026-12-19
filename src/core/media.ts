@@ -125,8 +125,7 @@ export function parseMixTracks(values: readonly string[], offsets: readonly stri
   return tracks
 }
 
-export function mixAudio(video: string, tracks: readonly MixTrack[], output?: string): MediaCommand {
-  const target = output ?? joinPath(directoryOf(video), stem(video) + "_mixed.mp4")
+export function mixFilter(tracks: readonly MixTrack[]): string {
   const filters = tracks.map((track, index) => {
     const chain: string[] = []
     if (track.ratePpm) chain.push(`atempo=${(1 + track.ratePpm / 1_000_000).toFixed(6)}`)
@@ -138,14 +137,30 @@ export function mixAudio(video: string, tracks: readonly MixTrack[], output?: st
   })
   const inputs = tracks.map((_, index) => `[t${index}]`).join("")
   filters.push(`${inputs}amix=inputs=${tracks.length}:duration=first:normalize=0,alimiter=limit=0.70:level=0:attack=5:release=50[mix]`)
+  return filters.join(";")
+}
+
+export function mixAudio(video: string, tracks: readonly MixTrack[], output?: string): MediaCommand {
+  const target = output ?? joinPath(directoryOf(video), stem(video) + "_mixed.mp4")
   const argv = [
     "ffmpeg", "-y", "-i", video,
-    "-filter_complex", filters.join(";"),
+    "-filter_complex", mixFilter(tracks),
     "-map", "0:v:0", "-map", "[mix]",
     "-c:v", "copy", "-c:a", "aac", "-b:a", AUDIO_BITRATE,
     "-movflags", "+faststart", target,
   ]
   return { output: target, argv }
+}
+
+export function mixTrial(video: string, tracks: readonly MixTrack[], output: string): MediaCommand {
+  const argv = [
+    "ffmpeg", "-y", "-i", video,
+    "-filter_complex", mixFilter(tracks),
+    "-map", "[mix]",
+    "-c:a", "aac", "-b:a", AUDIO_BITRATE,
+    output,
+  ]
+  return { output, argv }
 }
 
 export type JoinCommand = { output: string; list: string; argv: string[] }

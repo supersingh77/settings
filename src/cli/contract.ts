@@ -57,6 +57,7 @@ export type AlignData = {
   offsetMs?: number | null
   driftPpm?: number | null
   correlation?: number | null
+  residualMs?: number | null
   durationSec?: number
 }
 export type PlanData = {
@@ -66,6 +67,7 @@ export type PlanData = {
   argvs?: string[][]
   tracks?: PlannedTrack[]
   command?: string
+  predictedLufs?: number | null
 }
 export type MailPut = { id: string; path: string }
 export type MailAcked = { acked: string; path: string }
