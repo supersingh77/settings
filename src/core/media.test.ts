@@ -42,6 +42,10 @@ test("trim copies every stream from the keyframe before the start", () => {
   expect(command.argv).toContain("make_zero")
   expect(trimVideo("a/b.mp4", "5").output).toBe("a/b_trimmed.mp4")
   expect(trimVideo("a/b.mp4", "5").argv).not.toContain("-t")
+  const flac = trimVideo("a/track.flac", "00:30:00", "00:08:20")
+  expect(flac.output).toBe("a/track_trimmed.flac")
+  expect(flac.argv).toContain("atrim=start=1800:end=2300,asetpts=PTS-STARTPTS")
+  expect(flac.argv).toContain("flac")
 })
 
 test("gain encodes the audio and keeps the picture", () => {

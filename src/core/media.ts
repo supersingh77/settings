@@ -6,6 +6,14 @@ export type MixTrack = { stream: number; gainDb: number; offsetMs?: number; rate
 export const AUDIO_BITRATE = "192k"
 
 export const VIDEO_CONTAINERS = [".mp4", ".mkv", ".mov"]
+const AUDIO_CONTAINERS = [".flac", ".wav", ".m4a", ".mp3", ".opus"]
+
+function toSeconds(time: string): number {
+  const parts = time.split(":").map(Number)
+  if (parts.length === 1) return parts[0] ?? 0
+  if (parts.length === 2) return (parts[0] ?? 0) * 60 + (parts[1] ?? 0)
+  return (parts[0] ?? 0) * 3600 + (parts[1] ?? 0) * 60 + (parts[2] ?? 0)
+}
 
 export function directoryOf(path: string): string {
   const at = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"))
@@ -66,6 +74,14 @@ export function denoiseAudio(video: string, output?: string): MediaCommand {
 export function trimVideo(video: string, start: string, duration?: string, output?: string): MediaCommand {
   const extension = extensionOf(video) || ".mp4"
   const target = output ?? joinPath(directoryOf(video), stem(video) + "_trimmed" + extension)
+  if (AUDIO_CONTAINERS.includes(extension)) {
+    const startSec = toSeconds(start)
+    const endPart = duration === undefined ? "" : `:end=${startSec + toSeconds(duration)}`
+    const filter = `atrim=start=${startSec}${endPart},asetpts=PTS-STARTPTS`
+    const outExt = extensionOf(target)
+    const codec = outExt === ".flac" ? ["-c:a", "flac", "-compression_level", "8"] : ["-c:a", "aac", "-b:a", AUDIO_BITRATE]
+    return { output: target, argv: ["ffmpeg", "-y", "-i", video, "-map", "0:a:0", "-af", filter, ...codec, target] }
+  }
   const length = duration === undefined ? [] : ["-t", duration]
   return {
     output: target,
