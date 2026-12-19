@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react"
 import { z } from "zod"
 import type { Box, Describe, DeviceDetail, MailShow, VerbData } from "../../src/cli/contract"
+import { webSchemas, type WebVerb } from "../../src/cli/schemas"
 import type { ApiResult } from "../../src/cli/ctx"
 import type { Scalar } from "../../src/core/types"
 import { verbs, type OnlyFilter } from "./verbs"
@@ -25,30 +26,35 @@ async function post(argv: string[]): Promise<ApiResult> {
   return parsed.success ? parsed.data : { code: 5, out: "", err: "unexpected response from /api/run" }
 }
 
-async function call<T>(argv: string[], ok: number[] = [0]): Promise<T> {
+async function call<K extends WebVerb>(verb: K, argv: string[], ok: number[] = [0]): Promise<VerbData[K]> {
   const result = await post(argv)
   if (!ok.includes(result.code)) {
     const failure = FailureSchema.safeParse(result.data)
     throw new Error(failure.success ? failure.data.error : result.err || result.out || `exit ${result.code}`)
   }
-  return result.data as T
+  const parsed = webSchemas[verb].safeParse(result.data)
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0]
+    throw new Error(`unexpected ${verb} response: ${issue?.path.join(".") ?? ""} ${issue?.message ?? ""}`.trim())
+  }
+  return parsed.data as VerbData[K]
 }
 
 export const api = {
   run: post,
-  describe: () => call<VerbData["describe"]>(verbs.describe()),
-  check: () => call<VerbData["check"]>(verbs.check(), [0, 1]),
-  device: (id: string) => call<VerbData["devices show"]>(verbs.device(id)),
+  describe: () => call("describe", verbs.describe()),
+  check: () => call("check", verbs.check(), [0, 1]),
+  device: (id: string) => call("devices show", verbs.device(id)),
   state: (device: string, facet: string, query: string, only: OnlyFilter) =>
-    call<VerbData["state list"]>(verbs.state(device, facet, query, only)),
-  recipes: () => call<VerbData["recipes list"]>(verbs.recipes()),
-  recipe: (id: string) => call<VerbData["recipes show"]>(verbs.recipe(id)),
-  fixtures: (platform: string) => call<VerbData["fixtures list"]>(verbs.fixtures(platform)),
-  fixture: (key: string) => call<VerbData["fixtures show"]>(verbs.fixture(key)),
-  notes: (query: string) => call<VerbData["notes list"]>(verbs.notes(query)),
-  note: (path: string) => call<VerbData["notes show"]>(verbs.note(path)),
-  mail: (box: Box) => call<VerbData["box list"]>(verbs.mail.list(box)),
-  mailShow: (box: Box, name: string) => call<VerbData["box show"]>(verbs.mail.show(box, name)),
+    call("state list", verbs.state(device, facet, query, only)),
+  recipes: () => call("recipes list", verbs.recipes()),
+  recipe: (id: string) => call("recipes show", verbs.recipe(id)),
+  fixtures: (platform: string) => call("fixtures list", verbs.fixtures(platform)),
+  fixture: (key: string) => call("fixtures show", verbs.fixture(key)),
+  notes: (query: string) => call("notes list", verbs.notes(query)),
+  note: (path: string) => call("notes show", verbs.note(path)),
+  mail: (box: Box) => call("box list", verbs.mail.list(box)),
+  mailShow: (box: Box, name: string) => call("box show", verbs.mail.show(box, name)),
 }
 
 export function useLoad<T>(load: () => Promise<T>) {
