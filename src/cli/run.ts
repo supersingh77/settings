@@ -22,6 +22,12 @@ export async function run(argv: readonly string[], deps: Deps): Promise<number> 
   const json = argv.includes("--json")
   try {
     const args = parseArgs(argv)
+    if (args.help && args.verb !== undefined) {
+      const target = verbNamed(args.verb)
+      if (!target) throw new UsageError(`unknown verb ${args.verb}`)
+      emit({ code: Exit.ok, data: { name: target.name, usage: target.usage, mutates: target.mutates }, render: () => `usage: ${target.usage}` }, json, deps.io)
+      return Exit.ok
+    }
     const name = verbName(args)
     const verb = verbNamed(name)
     if (!verb) throw new UsageError(`unknown verb ${name}`)

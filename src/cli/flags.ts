@@ -3,7 +3,7 @@ export const BOOLEAN_FLAGS = {
   dryRun: { names: ["--dry-run"], about: "probe and plan, never execute or write" },
   strict: { names: ["--strict"], about: "count observed values as drift" },
   yes: { names: ["--yes"], about: "allow destructive steps" },
-  help: { names: ["--help", "-h"], about: "show the verb list, same as describe" },
+  help: { names: ["--help", "-h"], about: "show usage for a verb, or describe when none" },
 } as const
 
 export const VALUE_FLAGS = {

@@ -17,7 +17,9 @@ function parseJson(text: string): unknown {
 
 export function writes(argv: readonly string[]): boolean {
   try {
-    const verb = verbNamed(verbName(parseArgs(argv)))
+    const args = parseArgs(argv)
+    if (args.help) return false
+    const verb = verbNamed(verbName(args))
     return verb !== undefined && verb.mutates !== "no"
   } catch {
     return false

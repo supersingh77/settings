@@ -40,6 +40,14 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true })
 })
 
+test("per-verb --help prints that verb's usage without running it", async () => {
+  expect(await exec(repoRoot, "media", "--help", "--json")).toBe(0)
+  const help = JSON.parse(out[0] ?? "")
+  expect(help.name).toBe("media")
+  expect(help.mutates).toBe("host")
+  expect(err.at(-1)).toContain("usage: media ")
+})
+
 test("describe --json lists every verb with usage and the exit codes", async () => {
   expect(await exec(repoRoot, "describe", "--json")).toBe(0)
   expect(out.length).toBe(1)
