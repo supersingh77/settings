@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { ALIGN_RENDER_RATE, ALIGN_SAMPLE_RATE, alignEnvelopes, correctedOffset, envelopeCommand, lagIntercept, rmsEnvelope } from "./media-align"
+import { ALIGN_RENDER_RATE, alignEnvelopes, correctedOffset, envelopeCommand, lagIntercept, rmsEnvelope } from "./media-align"
 
 function pulseTrain(durationSec: number, pulsesSec: readonly number[], shiftMsAt: (tSec: number) => number): Float32Array {
   const n = durationSec * ALIGN_RENDER_RATE

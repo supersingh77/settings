@@ -1,6 +1,7 @@
 import { mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { floatsOf } from "../core/bytes"
 import { ALIGN_RENDER_RATE, alignEnvelopes, correctedOffset, envelopeCommand, rmsEnvelope } from "../core/media-align"
 import { Exit, UsageError } from "../core/errors"
 import { ffmpegArgv } from "../runtime/media"
@@ -23,15 +24,10 @@ function trackPair(ctx: Ctx): [number, number] {
   return [ref, target]
 }
 
-function toFloat32(bytes: Buffer): Float32Array {
-  const count = Math.floor(bytes.byteLength / 4)
-  return new Float32Array(bytes.buffer, bytes.byteOffset, count)
-}
-
 export async function readEnvelope(ctx: Ctx, file: string, track: number, dir: string, name: string): Promise<Float32Array> {
   const outPath = join(dir, name)
   await runOrFail(ctx, envelopeCommand(file, track, outPath), `cannot read track ${track}`)
-  return rmsEnvelope(toFloat32(await readFile(outPath)), ALIGN_RENDER_RATE)
+  return rmsEnvelope(floatsOf(await readFile(outPath)), ALIGN_RENDER_RATE)
 }
 
 export function chainFilter(offsetMs: number | null, driftPpm: number | null): string {
@@ -57,7 +53,7 @@ export async function readChainedEnvelope(
     "-ac", "1", "-ar", String(ALIGN_RENDER_RATE), "-f", "f32le", outPath,
   ]
   await runOrFail(ctx, argv, `cannot read track ${track}`)
-  return rmsEnvelope(toFloat32(await readFile(outPath)), ALIGN_RENDER_RATE)
+  return rmsEnvelope(floatsOf(await readFile(outPath)), ALIGN_RENDER_RATE)
 }
 
 export type Alignment = {

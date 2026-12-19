@@ -22,3 +22,24 @@ export function lufs(ctx: Ctx): number {
   if (raw === undefined) return -18
   return boundedNumber(raw, -40, -5, "--target needs LUFS from -40 to -5")
 }
+
+const TIME = /^(?:\d+(?:\.\d+)?|\d{1,2}:\d{1,2}(?::\d{1,2}(?:\.\d+)?)?)$/
+
+export function timestamp(value: string, label: string): string {
+  if (!TIME.test(value)) throw new UsageError(`${label} needs seconds or HH:MM:SS`)
+  return value
+}
+
+export function duration(ctx: Ctx): string | undefined {
+  const raw = ctx.args.values.duration?.[0]
+  return raw === undefined ? undefined : timestamp(raw, "--duration")
+}
+
+export function audioIndex(ctx: Ctx, action: string): number | undefined {
+  const values = ctx.args.values.track
+  if (values === undefined) return undefined
+  if (values.length > 1) throw new UsageError(`media ${action} takes one --track`)
+  const value = values[0] ?? ""
+  if (!/^\d+$/.test(value)) throw new UsageError(`--track needs an audio index, not ${value}`)
+  return Number(value)
+}

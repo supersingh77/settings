@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react"
+import { z } from "zod"
 import type { Box, Describe, DeviceDetail, MailShow, VerbData } from "../../src/cli/contract"
 import type { ApiResult } from "../../src/cli/ctx"
 import type { Scalar } from "../../src/core/types"
@@ -6,22 +7,29 @@ import { verbs, type OnlyFilter } from "./verbs"
 
 export type { ApiResult, Box, Describe, DeviceDetail, MailShow, OnlyFilter }
 
+const ApiResultSchema = z.object({ code: z.number(), out: z.string(), err: z.string(), data: z.unknown().optional() })
+const FailureSchema = z.object({ error: z.string() })
+
 async function post(argv: string[]): Promise<ApiResult> {
   const response = await fetch("/api/run", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ argv }),
   })
-  const body = (await response.json()) as ApiResult & { error?: string }
-  if (!response.ok) return { code: 5, out: "", err: body.error ?? response.statusText }
-  return body
+  const body: unknown = await response.json().catch(() => undefined)
+  if (!response.ok) {
+    const failure = FailureSchema.safeParse(body)
+    return { code: 5, out: "", err: failure.success ? failure.data.error : response.statusText }
+  }
+  const parsed = ApiResultSchema.safeParse(body)
+  return parsed.success ? parsed.data : { code: 5, out: "", err: "unexpected response from /api/run" }
 }
 
 async function call<T>(argv: string[], ok: number[] = [0]): Promise<T> {
   const result = await post(argv)
   if (!ok.includes(result.code)) {
-    const failure = (result.data as { error?: string } | undefined)?.error
-    throw new Error(failure ?? (result.err || result.out || `exit ${result.code}`))
+    const failure = FailureSchema.safeParse(result.data)
+    throw new Error(failure.success ? failure.data.error : result.err || result.out || `exit ${result.code}`)
   }
   return result.data as T
 }
