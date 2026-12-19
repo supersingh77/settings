@@ -1,6 +1,7 @@
 import { UsageError } from "../core/errors"
 import type { Args } from "./args"
 import type { Verb } from "./ctx"
+import docs from "./docs.json"
 
 export type Policy = "open" | "web" | "agent"
 
@@ -9,7 +10,7 @@ const WHO: Record<Exclude<Policy, "open">, string> = {
   agent: "an agent session",
 }
 
-export const policyDocs = "open when unset, agent or web; agent and web run host-changing verbs only with --dry-run"
+export const policyDocs = docs.policy
 
 export function parsePolicy(value: string | undefined): Policy {
   if (value === undefined || value === "open") return "open"

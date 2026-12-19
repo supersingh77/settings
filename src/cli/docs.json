@@ -1,0 +1,37 @@
+{
+  "flags": {
+    "--json": "one JSON document on stdout, human text on stderr",
+    "--dry-run": "probe and plan, never execute or write",
+    "--strict": "count observed values as drift",
+    "--yes": "allow destructive steps",
+    "--help": "show usage for a verb, or describe when none",
+    "--facet": "narrow to a facet, repeatable",
+    "--device": "choose a device instead of matching the hostname",
+    "--query": "filter a listing by text",
+    "--only": "state list: asserted or observed",
+    "--platform": "fixtures list: windows, linux or android",
+    "--rule": "check: report one lint rule or group only",
+    "--set": "want add: attribute as key=value, repeatable",
+    "--to": "outbox put: recipient id",
+    "--from": "outbox put: sender id, defaults to the hostname",
+    "--kind": "outbox put: message kind, defaults to note",
+    "--subject": "outbox put: lowercase slug for the file name",
+    "--ref": "outbox put: item or path the message refers to, repeatable",
+    "--body": "outbox put: message text, defaults to stdin",
+    "--seconds": "media mic: seconds to record",
+    "--track": "media: audio stream index; mix instead takes audio-index=gain-db, repeatable",
+    "--duration": "media trim: length from the start as seconds or HH:MM:SS",
+    "--target": "media normalize/plan: loudness target in LUFS, default -18",
+    "--offset": "media mix: audio-index=milliseconds, negative advances the track",
+    "--drift": "media mix: audio-index=ppm, positive speeds the track up"
+  },
+  "exit": {
+    "0": "ran, nothing to report",
+    "1": "ran, found differences or violations",
+    "2": "bad usage or invalid input",
+    "3": "probe or precondition failed",
+    "4": "a step failed or the host did not converge",
+    "5": "internal error"
+  },
+  "policy": "open when unset, agent or web; agent and web run host-changing verbs only with --dry-run"
+}

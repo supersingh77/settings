@@ -8,7 +8,7 @@ test("every registered flag parses and nothing else does", () => {
   for (const key of booleanKeys) {
     for (const name of BOOLEAN_FLAGS[key].names) expect(parseArgs([name])[key]).toBe(true)
   }
-  for (const name of Object.keys(VALUE_FLAGS)) {
+  for (const name of VALUE_FLAGS) {
     expect(parseArgs([`--${name}`, "x"]).values[name]).toEqual(["x"])
     expect(parseArgs([`--${name}=a=b`]).values[name]).toEqual(["a=b"])
   }
@@ -21,7 +21,7 @@ test("describe documents every registered flag and no other", () => {
   const documented = Object.keys(flagDocs()).sort()
   const registered = [
     ...booleanKeys.map((key) => BOOLEAN_FLAGS[key].names[0]),
-    ...Object.keys(VALUE_FLAGS).map((name) => `--${name}`),
+    ...VALUE_FLAGS.map((name) => `--${name}`),
   ].sort()
   expect(documented).toEqual(registered)
   expect(Object.values(flagDocs()).every((about) => about.length > 0)).toBe(true)
