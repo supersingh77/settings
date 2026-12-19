@@ -10,16 +10,13 @@ import { probeMismatch } from "../core/media-probe"
 import { ffmpegArgv, isWindows } from "../runtime/media"
 import type { MediaCommandData, MicData, MicReading } from "./contract"
 import { outcome, type Ctx, type Outcome, type Verb } from "./ctx"
+import { measureAlign } from "./media-align"
 import { measureLevels } from "./media-levels"
 import { probeFile, probeOffsetMs } from "./media-probe"
 import { renderMediaCommand, renderMic } from "./report"
 
-const TRACK_ACTIONS = new Set(["mix", "levels", "extract", "gain", "normalize"])
+const TRACK_ACTIONS = new Set(["mix", "levels", "extract", "gain", "normalize", "align"])
 const TIME = /^(?:\d+(?:\.\d+)?|\d{1,2}:\d{1,2}(?::\d{1,2}(?:\.\d+)?)?)$/
-
-async function exec(ctx: Ctx, argv: readonly string[]): Promise<RunResult> {
-  return ctx.env.run({ argv: ffmpegArgv(argv) })
-}
 
 const done = (code: number, data: MediaCommandData): Outcome => outcome(code, data, renderMediaCommand)
 
@@ -83,7 +80,7 @@ function positive(ctx: Ctx, key: string, fallback: number): number {
 async function mic(ctx: Ctx): Promise<Outcome> {
   if (!isWindows()) throw new PreconditionError("media mic uses DirectShow, so it is Windows-only")
   const seconds = positive(ctx, "seconds", 5)
-  const listing = await exec(ctx, audio.listDevicesCommand())
+  const listing = await ctx.env.run({ argv: ffmpegArgv(audio.listDevicesCommand()) })
   const devices = audio.parseDeviceList(listing.out + listing.err)
   if (devices.length === 0) throw new PreconditionError("no DirectShow audio capture devices found")
   const commands = devices.map((device) => audio.micCommand(device, seconds, true))
@@ -93,7 +90,7 @@ async function mic(ctx: Ctx): Promise<Outcome> {
   }
   const readings: MicReading[] = []
   for (const [index, device] of devices.entries()) {
-    const result = await exec(ctx, commands[index] ?? [])
+    const result = await ctx.env.run({ argv: ffmpegArgv(commands[index] ?? []) })
     const level = audio.parseVolumedetect(result.out + result.err)
     readings.push({ device, code: result.code, mean: level.mean, peak: level.peak })
   }
@@ -161,9 +158,9 @@ async function normalize(ctx: Ctx, file: string, output?: string, stream?: numbe
 
 const media: Verb = {
   name: "media",
-  usage: "media extract <video> [output] [--track <index>] | remux <video> <audio> [output] | join <first> <second> [output] | denoise <video> [output] | trim <video> <start> [output] [--duration <time>] | mix <video> [output] --track <index>=<gain-db> (at least two) [--offset <index>=<ms>] [--drift <index>=<ppm>] | gain <file> <dB> [output] [--track <index>] | normalize <file> [output] [--target <LUFS>] [--track <index>] | mic [--seconds N] | levels <file|folder> [--track <index>]",
+  usage: "media extract <video> [output] [--track <index>] | remux <video> <audio> [output] | join <first> <second> [output] | denoise <video> [output] | trim <video> <start> [output] [--duration <time>] | mix <video> [output] --track <index>=<gain-db> (at least two) [--offset <index>=<ms>] [--drift <index>=<ppm>] | gain <file> <dB> [output] [--track <index>] | normalize <file> [output] [--target <LUFS>] [--track <index>] | mic [--seconds N] | levels <file|folder> [--track <index>] | align <file> --track <ref> --track <target>",
   mutates: "host",
-  readOnly: (args) => args.positional[0] === "levels" || args.positional[0] === "mic",
+  readOnly: (args) => args.positional[0] === "levels" || args.positional[0] === "mic" || args.positional[0] === "align",
   run: async (ctx): Promise<Outcome> => {
     const [action, ...rest] = ctx.args.positional
     if (action !== undefined && action !== "mix") refuseFlags(ctx, action, ["offset", "drift"])
@@ -193,6 +190,7 @@ const media: Verb = {
     if (action === "normalize" && rest[0]) return normalize(ctx, rest[0], rest[1], audioIndex(ctx, "normalize"))
     if (action === "mic") return mic(ctx)
     if (action === "levels" && rest[0]) return measureLevels(ctx, rest[0], audioIndex(ctx, "levels"))
+    if (action === "align" && rest[0]) return measureAlign(ctx, rest[0])
     throw new WrongForm()
   },
 }

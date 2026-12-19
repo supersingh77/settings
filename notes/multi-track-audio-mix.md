@@ -87,12 +87,12 @@ The cut copies every stream. It can only start on a keyframe, so it starts at th
 
 ## Where the CLI falls short
 
-- No verb measures the delay between two tracks. The procedure above is a script away.
 - `media mix` takes the gains but cannot suggest them from the measured levels.
 
 ## Related
 
 - `bun run dev media levels <file|folder> [--track <index>]` — level report per file
+- `bun run dev media align <file> --track <ref> --track <target>` — measure offset and drift between two audio streams
 - `bun run dev media trim <file> <start> [output] [--duration <time>]` — lossless cut
 - `bun run dev media gain <file> <dB> [output] [--track <index>]` — level change without a mix
 - `bun run dev media normalize <file> [output] [--target <LUFS>] [--track <index>]` — two-pass loudness target

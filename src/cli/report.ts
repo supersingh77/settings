@@ -3,6 +3,7 @@ import type { Delta } from "../core/plan"
 import { managedOnly, pending } from "../core/plan"
 import type { Step } from "../core/types"
 import type {
+  AlignData,
   Capture,
   DshStart,
   DshStop,
@@ -118,4 +119,11 @@ export function renderLevels(data: LevelsData): string {
       return `${row.file}  snr=${db(row.snrDb)}  noise=${db(row.noiseDb)}  voice=${db(row.voiceDb)}  peak=${db(row.peakDb)}  lufs=${row.lufs ?? "n/a"}  lra=${row.lra ?? "n/a"}  tp=${dbfs(row.truePeak)}  bands=${bands}  ${verdict}`
     }),
   )
+}
+
+export function renderAlign(data: AlignData): string {
+  if (data.dryRun) return join((data.argvs ?? []).map((argv) => argv.join(" ")))
+  if (data.silent) return `${data.file}  track ${data.refTrack} vs ${data.targetTrack}  silent (${data.silent})`
+  const drift = data.driftPpm === null || data.driftPpm === undefined ? "" : `  --drift ${data.targetTrack}=${data.driftPpm}`
+  return `${data.file}  --offset ${data.targetTrack}=${data.offsetMs ?? "n/a"}${drift}  corr=${data.correlation ?? "n/a"}  (${data.durationSec ?? 0}s)`
 }

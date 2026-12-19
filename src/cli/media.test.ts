@@ -123,6 +123,16 @@ test("join probes both inputs before it writes the list", async () => {
   expect(JSON.parse(out[0] ?? "").offsetMs).toBe(21.3)
 })
 
+test("align dry-run previews both envelope commands and validates track pairs", async () => {
+  expect(await exec("media", "align", "clip.mkv", "--track", "1", "--track", "2", "--dry-run")).toBe(0)
+  expect(out.join("\n")).toContain("0:a:1")
+  expect(out.join("\n")).toContain("0:a:2")
+  expect(await exec("media", "align", "clip.mkv", "--track", "1", "--dry-run")).toBe(2)
+  expect(err.at(-1)).toContain("two --track")
+  expect(await exec("media", "align", "clip.mkv", "--track", "1", "--track", "1", "--dry-run")).toBe(2)
+  expect(err.at(-1)).toContain("cannot repeat")
+})
+
 test("join refuses inputs whose streams differ", async () => {
   const first = join(dir, "first.mp4")
   const second = join(dir, "second.mp4")

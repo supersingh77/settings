@@ -46,6 +46,18 @@ export type MediaCommandData = { dryRun?: boolean; output?: string; list?: strin
 export type MicReading = { device: string; code: number; mean: number | null; peak: number | null }
 export type MicData = { dryRun?: boolean; devices: string[]; seconds: number; argvs?: string[][]; readings?: MicReading[] }
 export type LevelsData = { dryRun?: boolean; files: string[]; argvs?: string[][]; rows?: LevelRow[] }
+export type AlignData = {
+  dryRun?: boolean
+  file: string
+  refTrack: number
+  targetTrack: number
+  argvs?: string[][]
+  silent?: "ref" | "target" | "both"
+  offsetMs?: number | null
+  driftPpm?: number | null
+  correlation?: number | null
+  durationSec?: number
+}
 export type MailPut = { id: string; path: string }
 export type MailAcked = { acked: string; path: string }
 export type MailSource = { dryRun?: boolean; target?: string; argv?: string[]; code?: number; err?: string }

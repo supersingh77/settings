@@ -18,6 +18,7 @@ import {
   renderMic,
   renderRestore,
   renderUad,
+  renderAlign,
 } from "./report"
 import { run } from "./run"
 
@@ -70,6 +71,8 @@ test("mic and levels measurements are in the data and render without a host", ()
   expect(renderLevels({ files: ["a.wav"], rows: [row] })).toContain("a.wav  snr=35.0 dB  noise=-60.0 dB")
   expect(renderLevels({ files: ["a.wav"], rows: [row] })).toContain("tp=-2.4 dBFS")
   expect(renderLevels({ files: [], dryRun: true, argvs: [["a", "b"], ["c"]] })).toBe("a b\nc")
+  expect(renderAlign({ file: "a.mkv", refTrack: 1, targetTrack: 2, offsetMs: -46.3, driftPpm: 12, correlation: 0.85, durationSec: 300 })).toBe("a.mkv  --offset 2=-46.3  --drift 2=12  corr=0.85  (300s)")
+  expect(renderAlign({ file: "a.mkv", refTrack: 1, targetTrack: 2, silent: "target" })).toBe("a.mkv  track 1 vs 2  silent (target)")
 })
 
 test("describe names the environment its payload carries", () => {
