@@ -4,6 +4,7 @@ import type { Recipe } from "../core/recipe"
 import type { RestoreResult } from "../core/pipeline"
 import type { Delta } from "../core/plan"
 import type { LevelRow } from "../core/audio"
+import type { PlannedTrack } from "../core/media-plan"
 import type { Device, Item, MessageHead, Task, TaskPlan } from "../core/types"
 import type { VerbInfo } from "./ctx"
 
@@ -57,6 +58,14 @@ export type AlignData = {
   driftPpm?: number | null
   correlation?: number | null
   durationSec?: number
+}
+export type PlanData = {
+  dryRun?: boolean
+  file: string
+  targetLufs: number
+  argvs?: string[][]
+  tracks?: PlannedTrack[]
+  command?: string
 }
 export type MailPut = { id: string; path: string }
 export type MailAcked = { acked: string; path: string }

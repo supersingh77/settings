@@ -133,6 +133,14 @@ test("align dry-run previews both envelope commands and validates track pairs", 
   expect(err.at(-1)).toContain("cannot repeat")
 })
 
+test("plan dry-run previews ffprobe and loudness and rejects --track", async () => {
+  expect(await exec("media", "plan", "clip.mkv", "--target", "-16", "--dry-run")).toBe(0)
+  expect(out.join("\n")).toContain("ffprobe")
+  expect(out.join("\n")).toContain("ebur128")
+  expect(await exec("media", "plan", "clip.mkv", "--track", "0", "--dry-run")).toBe(2)
+  expect(err.at(-1)).toBe("media plan does not take --track")
+})
+
 test("join refuses inputs whose streams differ", async () => {
   const first = join(dir, "first.mp4")
   const second = join(dir, "second.mp4")

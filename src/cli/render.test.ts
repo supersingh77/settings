@@ -16,6 +16,7 @@ import {
   renderMaintenance,
   renderMediaCommand,
   renderMic,
+  renderPlan,
   renderRestore,
   renderUad,
   renderAlign,
@@ -73,6 +74,15 @@ test("mic and levels measurements are in the data and render without a host", ()
   expect(renderLevels({ files: [], dryRun: true, argvs: [["a", "b"], ["c"]] })).toBe("a b\nc")
   expect(renderAlign({ file: "a.mkv", refTrack: 1, targetTrack: 2, offsetMs: -46.3, driftPpm: 12, correlation: 0.85, durationSec: 300 })).toBe("a.mkv  --offset 2=-46.3  --drift 2=12  corr=0.85  (300s)")
   expect(renderAlign({ file: "a.mkv", refTrack: 1, targetTrack: 2, silent: "target" })).toBe("a.mkv  track 1 vs 2  silent (target)")
+  expect(renderPlan({
+    file: "a.mkv",
+    targetLufs: -18,
+    tracks: [
+      { stream: 0, title: "desktop", lufs: -70, lra: 0, truePeak: null, role: "silent", gainDb: null },
+      { stream: 1, title: "wired", lufs: -20, lra: 6, truePeak: -4.8, role: "mic", gainDb: 1 },
+    ],
+    command: 'bun run dev media gain "a.mkv" 1 --track 1',
+  })).toContain("track 0 (desktop)  [silent]")
 })
 
 test("describe names the environment its payload carries", () => {

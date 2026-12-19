@@ -7,6 +7,7 @@ export type ProbeStream = {
   sample_rate?: string
   channels?: number
   start_time?: string
+  tags?: { title?: string }
 }
 
 export type ProbeInfo = { streams?: ProbeStream[] }

@@ -12,6 +12,7 @@ import type { MediaCommandData, MicData, MicReading } from "./contract"
 import { outcome, type Ctx, type Outcome, type Verb } from "./ctx"
 import { measureAlign } from "./media-align"
 import { measureLevels } from "./media-levels"
+import { measurePlan } from "./media-plan"
 import { probeFile, probeOffsetMs } from "./media-probe"
 import { renderMediaCommand, renderMic } from "./report"
 
@@ -158,15 +159,15 @@ async function normalize(ctx: Ctx, file: string, output?: string, stream?: numbe
 
 const media: Verb = {
   name: "media",
-  usage: "media extract <video> [output] [--track <index>] | remux <video> <audio> [output] | join <first> <second> [output] | denoise <video> [output] | trim <video> <start> [output] [--duration <time>] | mix <video> [output] --track <index>=<gain-db> (at least two) [--offset <index>=<ms>] [--drift <index>=<ppm>] | gain <file> <dB> [output] [--track <index>] | normalize <file> [output] [--target <LUFS>] [--track <index>] | mic [--seconds N] | levels <file|folder> [--track <index>] | align <file> --track <ref> --track <target>",
+  usage: "media extract <video> [output] [--track <index>] | remux <video> <audio> [output] | join <first> <second> [output] | denoise <video> [output] | trim <video> <start> [output] [--duration <time>] | mix <video> [output] --track <index>=<gain-db> (at least two) [--offset <index>=<ms>] [--drift <index>=<ppm>] | gain <file> <dB> [output] [--track <index>] | normalize <file> [output] [--target <LUFS>] [--track <index>] | mic [--seconds N] | levels <file|folder> [--track <index>] | align <file> --track <ref> --track <target> | plan <file> [--target <LUFS>]",
   mutates: "host",
-  readOnly: (args) => args.positional[0] === "levels" || args.positional[0] === "mic" || args.positional[0] === "align",
+  readOnly: (args) => ["levels", "mic", "align", "plan"].includes(args.positional[0] ?? ""),
   run: async (ctx): Promise<Outcome> => {
     const [action, ...rest] = ctx.args.positional
     if (action !== undefined && action !== "mix") refuseFlags(ctx, action, ["offset", "drift"])
     if (action !== undefined && !TRACK_ACTIONS.has(action)) refuseFlags(ctx, action, ["track"])
     if (action !== undefined && action !== "trim") refuseFlags(ctx, action, ["duration"])
-    if (action !== undefined && action !== "normalize") refuseFlags(ctx, action, ["target"])
+    if (action !== undefined && action !== "normalize" && action !== "plan") refuseFlags(ctx, action, ["target"])
     if (action !== undefined && action !== "mic") refuseFlags(ctx, action, ["seconds"])
     if (action === "extract" && rest[0]) return command(ctx, mediaModule.extractAudio(rest[0], rest[1], audioIndex(ctx, "extract")), [rest[0]])
     if (action === "remux" && rest[0] && rest[1]) return command(ctx, mediaModule.remuxAudio(rest[0], rest[1], rest[2]), [rest[0], rest[1]])
@@ -191,6 +192,7 @@ const media: Verb = {
     if (action === "mic") return mic(ctx)
     if (action === "levels" && rest[0]) return measureLevels(ctx, rest[0], audioIndex(ctx, "levels"))
     if (action === "align" && rest[0]) return measureAlign(ctx, rest[0])
+    if (action === "plan" && rest[0]) return measurePlan(ctx, rest[0], lufs(ctx))
     throw new WrongForm()
   },
 }

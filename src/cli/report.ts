@@ -12,6 +12,7 @@ import type {
   Maintenance,
   MediaCommandData,
   MicData,
+  PlanData,
   Restore,
   ShellChanges,
   StepOutcome,
@@ -126,4 +127,15 @@ export function renderAlign(data: AlignData): string {
   if (data.silent) return `${data.file}  track ${data.refTrack} vs ${data.targetTrack}  silent (${data.silent})`
   const drift = data.driftPpm === null || data.driftPpm === undefined ? "" : `  --drift ${data.targetTrack}=${data.driftPpm}`
   return `${data.file}  --offset ${data.targetTrack}=${data.offsetMs ?? "n/a"}${drift}  corr=${data.correlation ?? "n/a"}  (${data.durationSec ?? 0}s)`
+}
+
+export function renderPlan(data: PlanData): string {
+  if (data.dryRun) return join((data.argvs ?? []).map((argv) => argv.join(" ")))
+  const rows = (data.tracks ?? []).map((t) => {
+    const name = t.title ? `${t.stream} (${t.title})` : String(t.stream)
+    const gain = t.gainDb === null ? "skip" : `${t.gainDb >= 0 ? "+" : ""}${t.gainDb} dB`
+    const tp = dbfs(t.truePeak)
+    return `track ${name}  [${t.role}]  lufs=${t.lufs ?? "n/a"}  tp=${tp}  -> ${gain}`
+  })
+  return join([...rows, data.command ?? ""])
 }

@@ -27,6 +27,17 @@ function toFloat32(bytes: Buffer): Float32Array {
   return new Float32Array(bytes.buffer, bytes.byteOffset, count)
 }
 
+export async function readEnvelope(ctx: Ctx, file: string, track: number, dir: string, name: string): Promise<Float32Array> {
+  const outPath = join(dir, name)
+  const argv = ffmpegArgv(envelopeCommand(file, track, outPath))
+  const res = await ctx.env.run({ argv })
+  if (res.code !== 0) {
+    const detail = res.err.trim() || `ffmpeg exited ${res.code}`
+    throw new PreconditionError(`cannot read track ${track}: ${detail}`)
+  }
+  return rmsEnvelope(toFloat32(await readFile(outPath)))
+}
+
 export async function measureAlign(ctx: Ctx, file: string): Promise<Outcome> {
   const [refTrack, targetTrack] = trackPair(ctx)
   if (ctx.args.dryRun) {
@@ -42,18 +53,11 @@ export async function measureAlign(ctx: Ctx, file: string): Promise<Outcome> {
   if (!info.isFile()) throw new PreconditionError(`not a file: ${file}`)
   const dir = await mkdtemp(join(tmpdir(), "dev-align-"))
   try {
-    const refPath = join(dir, "ref.f32")
-    const targetPath = join(dir, "target.f32")
-    for (const [track, outPath] of [[refTrack, refPath], [targetTrack, targetPath]] as const) {
-      const argv = ffmpegArgv(envelopeCommand(file, track, outPath))
-      const res = await ctx.env.run({ argv })
-      if (res.code !== 0) {
-        const detail = res.err.trim() || `ffmpeg exited ${res.code}`
-        throw new PreconditionError(`cannot read track ${track}: ${detail}`)
-      }
-    }
-    const [refBytes, targetBytes] = await Promise.all([readFile(refPath), readFile(targetPath)])
-    const result = alignEnvelopes(rmsEnvelope(toFloat32(refBytes)), rmsEnvelope(toFloat32(targetBytes)))
+    const [refEnv, targetEnv] = await Promise.all([
+      readEnvelope(ctx, file, refTrack, dir, "ref.f32"),
+      readEnvelope(ctx, file, targetTrack, dir, "target.f32"),
+    ])
+    const result = alignEnvelopes(refEnv, targetEnv)
     const data: AlignData = { file, refTrack, targetTrack, ...result }
     return outcome(Exit.ok, data, renderAlign)
   } finally {
