@@ -7,7 +7,9 @@ import { type Device, Item, type Plan, type Step } from "./types"
 
 export type StepResult = { step: Step; code: number; err: string }
 export type RestoreResult = { plan: Plan; results: StepResult[]; remaining: Delta[] }
-export type CompareOptions = { strict: boolean }
+export type CompareOptions = { strict: boolean; parallel?: boolean }
+
+export const PROBE_CONCURRENCY = 3
 
 export function statePath(device: string, facet: string): string {
   return `data/devices/${device}/state/${facet}.jsonl`
@@ -35,6 +37,26 @@ export async function readState(env: Env, device: Device, facet: Facet): Promise
   return parseJsonl(text, path)
 }
 
+async function probeAll(env: Env, device: Device, facets: readonly Facet[], repo: Repo): Promise<Item[][]> {
+  const settled: PromiseSettledResult<Item[]>[] = new Array(facets.length)
+  let next = 0
+  const worker = async (): Promise<void> => {
+    while (next < facets.length) {
+      const at = next++
+      const facet = facets[at] as Facet
+      settled[at] = await probe(env, device, facet, repo).then(
+        (value) => ({ status: "fulfilled", value }),
+        (reason: unknown) => ({ status: "rejected", reason }),
+      )
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(PROBE_CONCURRENCY, facets.length) }, worker))
+  return settled.map((entry) => {
+    if (entry.status === "rejected") throw entry.reason
+    return entry.value
+  })
+}
+
 export async function compare(
   env: Env,
   device: Device,
@@ -42,9 +64,10 @@ export async function compare(
   options: CompareOptions,
   repo: Repo,
 ): Promise<Delta[]> {
+  const probed = options.parallel ? await probeAll(env, device, facets, repo) : undefined
   const deltas: Delta[] = []
-  for (const facet of facets) {
-    const have = await probe(env, device, facet, repo)
+  for (const [index, facet] of facets.entries()) {
+    const have = probed ? (probed[index] as Item[]) : await probe(env, device, facet, repo)
     const want = await readState(env, device, facet)
     const changes = diff(want, have, { strict: options.strict, ignore: device.ignore })
     deltas.push({ facet: facet.name, managed: facet.mode === "managed", changes })

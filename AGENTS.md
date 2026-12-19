@@ -4,7 +4,7 @@
 - No comments in code. Shebangs and required machine-readable metadata are allowed. Put user-facing instructions in concise docs.
 - Prefer small, composable functions and explicit inputs/outputs. Use functional patterns where they clarify behavior; do not force pure-functional designs onto OS/package-manager side effects.
 - Keep scripts idempotent where practical, fail clearly, and avoid hidden global state.
-- Add automated checks for behavior that can be tested without modifying the host. Do not run install, cleanup, reboot, or other host-mutating actions as tests.
+- Add automated checks for behavior that can be tested without modifying the host. Tests that touch the home folder set `DEV_HOME` to a temp directory. Do not run install, cleanup, reboot, or other host-mutating actions as tests.
 - Run the smallest relevant checks after changes and report anything unavailable.
 - Run `bun install` once, then `bun run verify` (check, test, typecheck including web) after any change under `src/`, `data/devices/`, `notes/`, `data/recipes/` or `data/fixtures/`. Start with `bun run dev describe --json`.
 - On the Windows desktop, run those checks plus the read-only live `bun run dev drift`.

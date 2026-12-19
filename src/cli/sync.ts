@@ -8,11 +8,11 @@ import { targetOf } from "./target"
 
 const drift: Verb = {
   name: "drift",
-  usage: "drift [device] [facet...] [--strict] [--json]",
+  usage: "drift [device] [facet...] [--strict] [--parallel] [--json]",
   mutates: "no",
   run: async (ctx) => {
     const { device, facets } = await targetOf(ctx)
-    const deltas = await compare(ctx.env, device, facets, { strict: ctx.args.strict }, ctx.repo)
+    const deltas = await compare(ctx.env, device, facets, { strict: ctx.args.strict, parallel: ctx.args.parallel }, ctx.repo)
     const drifted = pending(deltas)
     const data: Drift = { device: device.id, drifted, deltas }
     return outcome(drifted ? Exit.found : Exit.ok, data, renderDrift)

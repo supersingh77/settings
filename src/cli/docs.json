@@ -3,6 +3,7 @@
     "--json": "one JSON document on stdout, human text on stderr",
     "--dry-run": "probe and plan, never execute or write",
     "--strict": "count observed values as drift",
+    "--parallel": "drift: probe up to 3 facets at once; off by default because winget and adb can dislike concurrency",
     "--yes": "allow destructive steps",
     "--help": "show usage for a verb, or describe when none",
     "--facet": "narrow to a facet, repeatable",

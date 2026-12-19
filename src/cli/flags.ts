@@ -4,6 +4,7 @@ export const BOOLEAN_FLAGS = {
   json: { names: ["--json"] },
   dryRun: { names: ["--dry-run"] },
   strict: { names: ["--strict"] },
+  parallel: { names: ["--parallel"] },
   yes: { names: ["--yes"] },
   help: { names: ["--help", "-h"] },
 } as const
