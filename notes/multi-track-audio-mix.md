@@ -32,7 +32,9 @@ ffmpeg -hide_banner -v info -i FILE -map 0:a:1 -af 'ebur128=peak=true' -f null N
 
 Two things decide the mix: how far the mics sit below each other while the user speaks, and how far the desktop audio sits below the voice. The desktop track is recorded hot and usually takes the biggest cut.
 
-`dev media levels FILE --track <index>` measures one audio stream and reports the ebur128 summary as its loudness and range. Without `--track` it measures the default stream, which is not necessarily the one you want. Its signal-to-noise column only means something for a recording that starts quiet.
+A track's integrated loudness hides where its sound sits. A desktop track can measure at a normal level while its envelope reads silence for most of the recording, because the loudness measurement counts only the part that carries sound. Read the envelope percentiles before deciding how far to cut a track that is supposed to run the whole session.
+
+`dev media levels FILE --track <index>` measures one audio stream and reports the ebur128 summary as its loudness, range and true peak. Without `--track` it measures the default stream, which is not necessarily the one you want. Its signal-to-noise column only means something for a recording that starts quiet.
 
 ## Finding the delay between two mics
 
@@ -46,6 +48,10 @@ Compare the two envelopes over sliding windows, find the lag in each window, and
 
 Inside the mix the speed change comes first and the shift second, so measure the shift on the already-corrected track. A drift moves the stream as well, so a shift measured before the drift is not the shift the mix applies. A model of the speed change is still only a model: ffmpeg's atempo moves the stream a few milliseconds further than the arithmetic predicts, so measure the residual lag against the real filter chain and take the shift from that.
 
+Check the alignment in the finished file, not only in the chain that produced it. Correlate the mixed audio against the raw wired track and against the corrected wireless track: the two lags have to agree and the drift has to read near zero. The AAC encoder leaves the whole mix a few milliseconds behind the source and both tracks share that, so what matters is the difference between the two numbers.
+
+On a short recording the windows scatter. When the correlation between the two mics never reaches the high threshold, the per-window lag is noise, and a lag fitted from the few windows that do qualify can come out negative, which no clock can do. Cross-correlate the two envelopes over the whole file at once instead: the peak is broad but centred, and the width of that peak is the honest resolution of the measurement. Leave the drift out when the growth is not larger than that scatter.
+
 A silent track cannot be aligned at all: with no signal to correlate, the best lag wanders over the whole search range and the answer is noise. Check that both tracks carry voice before measuring.
 
 Calibrate the measurement on a signal with a known lag before trusting it on a recording. Delay one track by a round amount, run the same procedure, and confirm the number comes back. On a short recording the lag measurement scatters over several milliseconds from window to window, so a fitted clock error can be noise: apply a drift only when the lag grows by more than that scatter.
@@ -54,8 +60,13 @@ Calibrate the measurement on a signal with a known lag before trusting it on a r
 
 - Put the wired mic where it reaches the target loudness on its own, then set the wireless mic to land near it, at most a few dB under. Two mics at similar levels add their voice coherently and their noise incoherently, so the pair is cleaner than either mic alone. When the wireless mic sits far below the wired one, levelling the two can need more lift than one track accepts, and it lands a few dB under instead.
 - Compare the two mics over the frames where the user is speaking, not over the whole file. The speaking frames are what the mix is judged on, and a mic that captures less of the session can read far quieter overall than it is in the speech.
+- The speaking frames can sit further apart than the integrated numbers suggest. A noisy mic never falls as quiet as the others, so it reads closer over the whole file than it does over the speech: a headset that is 13.0 dB below a wired mic over the file can be 17.6 dB below it over the speaking frames, and it is the second number that sets the lift.
+- Cut a track that carries only a short burst by where its peaks land against the voice in the same stretch, not by its integrated loudness. The burst can sit ten decibels under the voice and still be the loudest thing in the mix if the voice happens to be quiet there.
+- A mix of one live track is set by its integrated loudness alone. The limiter only engages when the sum pushes the peaks past its ceiling, so a single quiet track keeps its own peaks, its true peak lands well under the setting, and the integrated loudness is the only number to hit.
+- A quiet track with loud transients is limited after the lift, not before. A track whose true peak sits far above its integrated loudness has brief transients that the lift pushes past the limiter's ceiling, so the limiter shapes those moments instead of the microphone.
 - Keep the desktop audio well under the voice, and remember that the desktop track is often recorded hot and can clip in the source.
 - Measure the finished mix, not the plan. The integrated loudness and true peak of the result are the only numbers that count.
+- The limiter takes part of a correction. A mix that sits against the limiter does not move as much as the gains suggest: pull every track down and the peaks stay pinned, so the integrated loudness falls by less than the gain and the true peak barely changes. Measure the mix again after the correction and expect it to land short of the target.
 - Summing a quiet track into a mix lowers the integrated loudness of the result. The loudness gate is relative to the signal being measured, so the sum keeps blocks that the louder track alone excluded, and those quiet blocks pull the mean down. Expect the finished mix to land a couple of LU under the sum of the per-track measurements, and correct the gains after measuring. A track that runs continuously under the voice does this hardest: the bed keeps blocks above the gate for the whole session, so the finished mix can land several LU under the per-track measurements. Measure the mix and correct every track by the same amount, which leaves the balance between them alone.
 - To change the level of a file without mixing, `bun run dev media gain <file> <dB>` applies the same gain to every audio stream; `--track` narrows it to one.
 - To target a loudness instead of a measured offset, `bun run dev media normalize <file> [--target <LUFS>]` measures first and applies the result in a second pass.
@@ -78,7 +89,6 @@ The cut copies every stream. It can only start on a keyframe, so it starts at th
 
 - No verb measures the delay between two tracks. The procedure above is a script away.
 - `media mix` takes the gains but cannot suggest them from the measured levels.
-- `media join` checks that both inputs carry matching streams, but does not report the video-to-audio offset the re-mux introduces.
 
 ## Related
 
