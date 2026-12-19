@@ -2,38 +2,23 @@
 import { join } from "node:path"
 import { findRoot } from "../runtime/files"
 import * as api from "./api"
+import { argvOf, sameOrigin, trustedHost } from "./guard"
 
 const PORT = Number(process.env.DEV_WEB_PORT ?? 4173)
 const HOST = process.env.DEV_WEB_HOST ?? "127.0.0.1"
+const ALLOWED = [HOST, ...(process.env.DEV_WEB_ALLOWED_HOSTS ?? "").split(",")].map((name) => name.trim()).filter((name) => name !== "")
 
 function json(body: unknown, status = 200): Response {
   return Response.json(body, { status })
 }
 
-function loopback(origin: URL): boolean {
-  return origin.hostname === "localhost" || origin.hostname === "127.0.0.1" || origin.hostname === "::1" || origin.hostname === "[::1]"
-}
-
-function sameOrigin(request: Request): boolean {
-  const origin = request.headers.get("origin")
-  if (origin === null) return true
-  let parsed: URL
-  try {
-    parsed = new URL(origin)
-  } catch {
-    return false
-  }
-  return parsed.host === request.headers.get("host") || loopback(parsed)
-}
-
 async function runRoute(root: string, request: Request): Promise<Response> {
   const type = request.headers.get("content-type") ?? ""
-  if (!type.includes("application/json") || !sameOrigin(request)) return json({ error: "forbidden" }, 403)
-  const body = (await request.json()) as { argv?: unknown }
-  const argv = body.argv
-  if (!Array.isArray(argv) || argv.length === 0 || !argv.every((word) => typeof word === "string")) {
-    return json({ error: "argv must be a non-empty string array" }, 400)
+  if (!type.includes("application/json") || !trustedHost(request, ALLOWED) || !sameOrigin(request)) {
+    return json({ error: "forbidden" }, 403)
   }
+  const argv = await argvOf(request)
+  if (argv === undefined) return json({ error: "argv must be a non-empty string array" }, 400)
   return json(await api.runArgv(root, argv))
 }
 
