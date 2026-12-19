@@ -6,13 +6,14 @@ import { outcome, type Outcome, type Verb } from "./ctx"
 import { renderWantAdded, renderWantRemoved } from "./render"
 import { deviceOf } from "./target"
 
-function scalar(raw: string): Scalar {
+export function scalar(raw: string): Scalar {
   if (raw === "true") return true
   if (raw === "false") return false
-  return raw !== "" && !Number.isNaN(Number(raw)) ? Number(raw) : raw
+  const number = Number(raw)
+  return Number.isFinite(number) && String(number) === raw ? number : raw
 }
 
-function attributes(sets: readonly string[]): Record<string, Scalar> {
+export function attributes(sets: readonly string[]): Record<string, Scalar> {
   const attrs: Record<string, Scalar> = {}
   for (const entry of sets) {
     const at = entry.indexOf("=")

@@ -1,6 +1,6 @@
 import { diff, ignored } from "./diff"
 import { PreconditionError, ProbeError } from "./errors"
-import { failureSummary, type Env, type Facet, type Repo, type RunResult } from "./facet"
+import { failureSummary, type Change, type Env, type Facet, type Repo, type RunResult } from "./facet"
 import { type Delta, plan } from "./plan"
 import { formatJsonl, parseJsonl, sortItems } from "./store"
 import { type Device, Item, type Plan, type Step } from "./types"
@@ -59,17 +59,19 @@ export async function capture(
   dryRun: boolean,
   repo: Repo,
 ): Promise<Delta[]> {
-  const deltas: Delta[] = []
+  const captured: { facet: Facet; path: string; have: Item[]; changes: Change[] }[] = []
   for (const facet of facets) {
     const path = statePath(device.id, facet.name)
     const have = await probe(env, device, facet, repo)
     const text = await env.read(path)
     const before = text === null ? [] : parseJsonl(text, path)
     const changes = diff(before, have, { strict: true, ignore: device.ignore })
-    if (!dryRun) await env.write(path, formatJsonl(have, path))
-    deltas.push({ facet: facet.name, managed: facet.mode === "managed", changes })
+    captured.push({ facet, path, have, changes })
   }
-  return deltas
+  if (!dryRun) {
+    for (const entry of captured) await env.write(entry.path, formatJsonl(entry.have, entry.path))
+  }
+  return captured.map(({ facet, changes }) => ({ facet: facet.name, managed: facet.mode === "managed", changes }))
 }
 
 async function executeStep(env: Env, repo: Repo, step: Step): Promise<RunResult> {

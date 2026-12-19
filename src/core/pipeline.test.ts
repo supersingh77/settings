@@ -134,3 +134,9 @@ test("recipe steps run through the installer", async () => {
   expect(calls).toEqual(["install:tool"])
   expect(result.results[0]?.code).toBe(0)
 })
+
+test("a failing probe leaves every state file untouched", async () => {
+  const broken: Facet = { ...toyFacet, name: "broken", command: () => ({ argv: ["missing-tool"] }) }
+  await expect(capture(fakeEnv(world), toyDevice, [toyFacet, broken], false, repo)).rejects.toBeInstanceOf(ProbeError)
+  expect(world.files.size).toBe(0)
+})
