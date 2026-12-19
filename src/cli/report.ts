@@ -23,6 +23,8 @@ const join = (lines: readonly string[]): string => lines.join("\n")
 
 const db = (value: number | null): string => (value === null ? "n/a" : value.toFixed(1) + " dB")
 
+const dbfs = (value: number | null): string => (value === null ? "n/a" : value.toFixed(1) + " dBFS")
+
 export function deltaLines(deltas: readonly Delta[]): string[] {
   return deltas.flatMap((delta) => delta.changes.map((change) => `${delta.facet} ${LABEL[change.kind]} ${change.id}`))
 }
@@ -94,7 +96,8 @@ export function renderMediaCommand(data: MediaCommandData): string {
       .join("\n")
   }
   if (data.code !== undefined) return data.err || `ffmpeg failed: ${argv}`
-  return `wrote ${data.output ?? ""}`
+  const offset = data.offsetMs === undefined ? "" : ` (video-to-audio offset ${data.offsetMs} ms)`
+  return `wrote ${data.output ?? ""}${offset}`
 }
 
 export function renderMic(data: MicData): string {
@@ -112,7 +115,7 @@ export function renderLevels(data: LevelsData): string {
     (data.rows ?? []).map((row) => {
       const bands = [row.bodyDb, row.midDb, row.highDb].map(db).join("/")
       const verdict = row.problem ? `FAILED: ${row.problem}` : levelsVerdict(row)
-      return `${row.file}  snr=${db(row.snrDb)}  noise=${db(row.noiseDb)}  voice=${db(row.voiceDb)}  peak=${db(row.peakDb)}  lufs=${row.lufs ?? "n/a"}  lra=${row.lra ?? "n/a"}  bands=${bands}  ${verdict}`
+      return `${row.file}  snr=${db(row.snrDb)}  noise=${db(row.noiseDb)}  voice=${db(row.voiceDb)}  peak=${db(row.peakDb)}  lufs=${row.lufs ?? "n/a"}  lra=${row.lra ?? "n/a"}  tp=${dbfs(row.truePeak)}  bands=${bands}  ${verdict}`
     }),
   )
 }

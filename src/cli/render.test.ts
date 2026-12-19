@@ -56,6 +56,7 @@ test("maintenance, uad, dsh and media failures render from data", () => {
   expect(renderDshStart({ pid: 9, url: "http://127.0.0.1:3080/?token=abc", log: "/l" })).toBe("started DeepSeek Harness (PID 9) at http://127.0.0.1:3080/?token=abc")
   expect(renderDshStop({ dryRun: true })).toBe("would stop dsh")
   expect(renderMediaCommand({ code: 1, err: "", argv: ["ffmpeg", "-i", "x"] })).toBe("ffmpeg failed: ffmpeg -i x")
+  expect(renderMediaCommand({ output: "out.mp4", offsetMs: 21.3 })).toBe("wrote out.mp4 (video-to-audio offset 21.3 ms)")
   expect(renderMailSource({ code: 1, err: "" })).toBe("git archive failed")
 })
 
@@ -65,8 +66,9 @@ test("mic and levels measurements are in the data and render without a host", ()
     { device: "Mic B", code: 1, mean: null, peak: null },
   ] })
   expect(mic).toBe("measuring 2 microphone(s) for 5s\nMic A  mean -20.0 dB  peak -6.0 dB  healthy\nMic B  mean n/a  peak n/a  FAILED to open")
-  const row = { file: "a.wav", snrDb: 35, noiseDb: -60, voiceDb: -25, peakDb: -8, lufs: -20, lra: 5, bodyDb: -30, midDb: -28, highDb: -35 }
+  const row = { file: "a.wav", snrDb: 35, noiseDb: -60, voiceDb: -25, peakDb: -8, lufs: -20, lra: 5, truePeak: -2.4, bodyDb: -30, midDb: -28, highDb: -35 }
   expect(renderLevels({ files: ["a.wav"], rows: [row] })).toContain("a.wav  snr=35.0 dB  noise=-60.0 dB")
+  expect(renderLevels({ files: ["a.wav"], rows: [row] })).toContain("tp=-2.4 dBFS")
   expect(renderLevels({ files: [], dryRun: true, argvs: [["a", "b"], ["c"]] })).toBe("a b\nc")
 })
 

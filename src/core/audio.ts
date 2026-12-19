@@ -10,6 +10,7 @@ export type LevelRow = {
   peakDb: number | null
   lufs: number | null
   lra: number | null
+  truePeak: number | null
   bodyDb: number | null
   midDb: number | null
   highDb: number | null

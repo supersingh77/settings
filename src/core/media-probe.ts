@@ -6,6 +6,7 @@ export type ProbeStream = {
   r_frame_rate?: string
   sample_rate?: string
   channels?: number
+  start_time?: string
 }
 
 export type ProbeInfo = { streams?: ProbeStream[] }
@@ -55,4 +56,14 @@ export function probeMismatch(first: ProbeInfo, second: ProbeInfo): string | und
   }
   const difference = pairs.find(([, left, right]) => left !== right)
   return difference === undefined ? undefined : `${difference[0]} differs: ${difference[1]} vs ${difference[2]}`
+}
+
+export function audioVideoOffsetMs(info: ProbeInfo): number | undefined {
+  const video = streamOf(info, "video")
+  const audio = streamOf(info, "audio")
+  if (video?.start_time === undefined || audio?.start_time === undefined) return undefined
+  const videoStart = Number(video.start_time)
+  const audioStart = Number(audio.start_time)
+  if (!Number.isFinite(videoStart) || !Number.isFinite(audioStart)) return undefined
+  return Math.round((videoStart - audioStart) * 10000) / 10
 }

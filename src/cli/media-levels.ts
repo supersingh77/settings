@@ -69,6 +69,7 @@ export async function measureLevels(ctx: Ctx, target: string, track?: number): P
       peakDb: voiceLevel.peak,
       lufs: loud.lufs,
       lra: loud.lra,
+      truePeak: loud.peak,
       bodyDb: bodyLevel.mean,
       midDb: midLevel.mean,
       highDb: highLevel.mean,

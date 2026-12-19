@@ -11,11 +11,10 @@ import { ffmpegArgv, isWindows } from "../runtime/media"
 import type { MediaCommandData, MicData, MicReading } from "./contract"
 import { outcome, type Ctx, type Outcome, type Verb } from "./ctx"
 import { measureLevels } from "./media-levels"
-import { probeFile } from "./media-probe"
+import { probeFile, probeOffsetMs } from "./media-probe"
 import { renderMediaCommand, renderMic } from "./report"
 
 const TRACK_ACTIONS = new Set(["mix", "levels", "extract", "gain", "normalize"])
-const MIC_FLAGS = ["seconds"] as const
 const TIME = /^(?:\d+(?:\.\d+)?|\d{1,2}:\d{1,2}(?::\d{1,2}(?:\.\d+)?)?)$/
 
 async function exec(ctx: Ctx, argv: readonly string[]): Promise<RunResult> {
@@ -64,7 +63,10 @@ async function join(ctx: Ctx, first: string, second: string, output?: string): P
     throw new PreconditionError(`cannot write ${file.list}: ${error instanceof Error ? error.message : String(error)}`)
   }
   try {
-    return await command(ctx, file)
+    const out = await command(ctx, file)
+    if (out.code !== Exit.ok) return out
+    const offsetMs = await probeOffsetMs(ctx, file.output)
+    return offsetMs === undefined ? out : done(Exit.ok, { output: file.output, offsetMs })
   } finally {
     await unlink(file.list).catch(() => {})
   }
@@ -168,7 +170,7 @@ const media: Verb = {
     if (action !== undefined && !TRACK_ACTIONS.has(action)) refuseFlags(ctx, action, ["track"])
     if (action !== undefined && action !== "trim") refuseFlags(ctx, action, ["duration"])
     if (action !== undefined && action !== "normalize") refuseFlags(ctx, action, ["target"])
-    if (action !== undefined && action !== "mic") refuseFlags(ctx, action, MIC_FLAGS)
+    if (action !== undefined && action !== "mic") refuseFlags(ctx, action, ["seconds"])
     if (action === "extract" && rest[0]) return command(ctx, mediaModule.extractAudio(rest[0], rest[1], audioIndex(ctx, "extract")), [rest[0]])
     if (action === "remux" && rest[0] && rest[1]) return command(ctx, mediaModule.remuxAudio(rest[0], rest[1], rest[2]), [rest[0], rest[1]])
     if (action === "denoise" && rest[0]) return command(ctx, mediaModule.denoiseAudio(rest[0], rest[1]), [rest[0]])

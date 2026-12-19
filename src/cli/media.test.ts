@@ -6,7 +6,7 @@ import { realEnv } from "../runtime/env"
 import type { Io } from "./ctx"
 import { run } from "./run"
 
-const PROBE = '{"streams":[{"codec_type":"video","codec_name":"h264","width":1920,"height":1080,"r_frame_rate":"30/1"},{"codec_type":"audio","codec_name":"aac","sample_rate":"48000","channels":2}]}'
+const PROBE = '{"streams":[{"codec_type":"video","codec_name":"h264","width":1920,"height":1080,"r_frame_rate":"30/1","start_time":"0.021333"},{"codec_type":"audio","codec_name":"aac","sample_rate":"48000","channels":2,"start_time":"0.000000"}]}'
 
 let dir: string
 let out: string[]
@@ -116,8 +116,11 @@ test("join probes both inputs before it writes the list", async () => {
       return { code: 0, out: PROBE, err: "" }
     },
   }
-  expect(await run(["media", "join", first, second], { root: dir, io: io(), env })).toBe(0)
-  expect(probes).toBe(2)
+  out = []
+  err = []
+  expect(await run(["media", "join", first, second, "--json"], { root: dir, io: io(), env })).toBe(0)
+  expect(probes).toBe(3)
+  expect(JSON.parse(out[0] ?? "").offsetMs).toBe(21.3)
 })
 
 test("join refuses inputs whose streams differ", async () => {

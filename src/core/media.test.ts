@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { concatText, denoiseAudio, extractAudio, joinPair, mixAudio, parseMixTracks, remuxAudio, trimVideo } from "./media"
 import { gainAudio, loudnormMeasure, normalizeAudio } from "./media-audio"
-import { parseProbe, probeMismatch } from "./media-probe"
+import { audioVideoOffsetMs, parseProbe, probeMismatch } from "./media-probe"
 
 const PROBE = JSON.stringify({
   streams: [
@@ -127,4 +127,11 @@ test("join takes two files and builds a concat list beside the output", () => {
 
 test("concat lists quote paths and escape single quotes", () => {
   expect(concatText(["a/it's.mp4", "b.mp4"])).toBe("file 'a/it'\\''s.mp4'\nfile 'b.mp4'\n")
+})
+
+test("audioVideoOffsetMs computes the video-to-audio start offset in ms", () => {
+  const info = parseProbe('{"streams":[{"codec_type":"video","start_time":"0.021333"},{"codec_type":"audio","start_time":"0.000000"}]}')
+  if (info === null) throw new Error("probe fixture did not parse")
+  expect(audioVideoOffsetMs(info)).toBe(21.3)
+  expect(audioVideoOffsetMs({ streams: [{ codec_type: "video" }] })).toBeUndefined()
 })

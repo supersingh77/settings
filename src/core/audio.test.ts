@@ -64,7 +64,7 @@ const LOUDNORM = [
 ].join("\n")
 
 function row(overrides: Partial<LevelRow>): LevelRow {
-  return { file: "x", snrDb: null, noiseDb: null, voiceDb: null, peakDb: null, lufs: null, lra: null, bodyDb: null, midDb: null, highDb: null, ...overrides }
+  return { file: "x", snrDb: null, noiseDb: null, voiceDb: null, peakDb: null, lufs: null, lra: null, truePeak: null, bodyDb: null, midDb: null, highDb: null, ...overrides }
 }
 
 test("device list keeps only audio devices", () => {
