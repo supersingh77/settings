@@ -69,6 +69,7 @@ export function App() {
           {sections.map(({ id, label: name, icon: Icon }) => (
             <button
               key={id}
+              aria-current={section === id ? "page" : undefined}
               onClick={() => go(id)}
               className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm rounded-md ${
                 section === id ? "bg-[#1A1E26] text-[#F1F5F9]" : "text-[#CBD5E1] hover:bg-[#171B23]"
@@ -85,6 +86,7 @@ export function App() {
             {devices.map((device) => (
               <button
                 key={device.id}
+                aria-current={section === "devices" && activeId === device.id ? "page" : undefined}
                 onClick={() => pickDevice(device.id)}
                 className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 text-sm rounded-md ${
                   section === "devices" && activeId === device.id

@@ -54,12 +54,18 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
 
 export function Failure({ message }: { message: string }) {
   return (
-    <div className="p-4 text-sm text-[#FCA5A5] bg-[#12151B] border border-[#DC2626]/40 rounded-lg font-mono">{message}</div>
+    <div role="alert" className="p-4 text-sm text-[#FCA5A5] bg-[#12151B] border border-[#DC2626]/40 rounded-lg font-mono">
+      {message}
+    </div>
   )
 }
 
 export function Loading() {
-  return <div className="p-6 text-sm text-[#94A3B8]">Loading…</div>
+  return (
+    <div role="status" className="p-6 text-sm text-[#94A3B8]">
+      Loading…
+    </div>
+  )
 }
 
 export function Heading({ title, children }: { title: string; children?: ReactNode }) {

@@ -1,10 +1,10 @@
 import { readFile } from "node:fs/promises"
-import { homedir } from "node:os"
 import { join } from "node:path"
 import { InputError } from "../core/errors"
 import type { Repo } from "../core/facet"
 import { Recipe } from "../core/recipe"
 import { listFiles } from "./files"
+import { home } from "./home"
 
 export async function loadRepo(root: string): Promise<Repo> {
   const paths = (await listFiles(root, "data/recipes")).filter((path) => path.endsWith(".json"))
@@ -21,5 +21,5 @@ export async function loadRepo(root: string): Promise<Repo> {
     if (`data/recipes/${parsed.data.id}.json` !== path) throw new InputError(`${path}: id must match the file name`)
     recipes.push(parsed.data)
   }
-  return { home: homedir(), recipes }
+  return { home: home(), recipes }
 }

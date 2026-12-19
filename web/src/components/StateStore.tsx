@@ -2,7 +2,7 @@ import { Plus, Trash2 } from "lucide-react"
 import { useCallback, useState } from "react"
 import { api, formatRecord, useDebounced, useLoad, type OnlyFilter } from "../api"
 import { verbs } from "../verbs"
-import { Card, Empty, Failure, Pre, Segmented, Th, inputClass, primaryButton } from "./ui"
+import { Card, Empty, Failure, Loading, Pre, Segmented, Th, inputClass, primaryButton } from "./ui"
 
 function AddForm({ device, facet, onDone }: { device: string; facet: string; onDone: () => void }) {
   const [id, setId] = useState("")
@@ -16,8 +16,7 @@ function AddForm({ device, facet, onDone }: { device: string; facet: string; onD
       .map((line) => line.trim())
       .filter((line) => line !== "")
     setBusy(true)
-    const res = await api.run(verbs.want.add(device, facet, id.trim(), sets))
-    setBusy(false)
+    const res = await api.run(verbs.want.add(device, facet, id.trim(), sets)).finally(() => setBusy(false))
     if (res.code === 0) {
       setId("")
       setPairs("")
@@ -30,8 +29,15 @@ function AddForm({ device, facet, onDone }: { device: string; facet: string; onD
 
   return (
     <div className="p-4 bg-[#0E1116] border-b border-[#232834] grid gap-3 sm:grid-cols-[1fr_1fr_auto] items-start">
-      <input className={`${inputClass} font-mono`} placeholder={`${facet}:item-id`} value={id} onChange={(e) => setId(e.target.value)} />
+      <input
+        aria-label="Item ID"
+        className={`${inputClass} font-mono`}
+        placeholder={`${facet}:item-id`}
+        value={id}
+        onChange={(e) => setId(e.target.value)}
+      />
       <textarea
+        aria-label="Attributes, one key=value per line"
         className={`${inputClass} font-mono text-xs h-[34px] min-h-[34px] resize-y`}
         placeholder="key=value (one per line)"
         value={pairs}
@@ -40,7 +46,11 @@ function AddForm({ device, facet, onDone }: { device: string; facet: string; onD
       <button className={primaryButton} disabled={busy || id.trim() === ""} onClick={submit}>
         Add Item
       </button>
-      {error ? <div className="sm:col-span-3 text-xs font-mono text-[#FCA5A5] whitespace-pre-wrap">{error}</div> : null}
+      {error ? (
+        <div role="alert" className="sm:col-span-3 text-xs font-mono text-[#FCA5A5] whitespace-pre-wrap">
+          {error}
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -70,6 +80,7 @@ export function StateStore({
   const [query, setQuery] = useState("")
   const [filter, setFilter] = useState<OnlyFilter>("all")
   const [adding, setAdding] = useState(false)
+  const [removeError, setRemoveError] = useState("")
   const { data, error } = useStateList(deviceId, facet, query, filter, rev)
   const shown = data?.items ?? []
   const total = data?.total ?? 0
@@ -77,13 +88,19 @@ export function StateStore({
   async function remove(id: string) {
     if (!window.confirm(`Remove ${id} from ${facet}?`)) return
     const res = await api.run(verbs.want.rm(deviceId, facet, id))
-    if (res.code === 0) onChanged()
+    if (res.code === 0) {
+      setRemoveError("")
+      onChanged()
+    } else {
+      setRemoveError(res.err || res.out)
+    }
   }
 
   return (
     <Card className="overflow-hidden">
       <div className="p-3 flex flex-wrap items-center gap-3 border-b border-[#232834]">
         <input
+          aria-label="Search items"
           className={`${inputClass} flex-1 min-w-[180px]`}
           placeholder="Search items…"
           value={query}
@@ -105,7 +122,10 @@ export function StateStore({
       </div>
       {adding ? <AddForm device={deviceId} facet={facet} onDone={onChanged} /> : null}
       {error ? <Failure message={error} /> : null}
-      {shown.length === 0 ? (
+      {removeError ? <Failure message={removeError} /> : null}
+      {!data && !error ? (
+        <Loading />
+      ) : shown.length === 0 ? (
         <Empty title={total === 0 ? "No stored items" : "No matches"}>
           {total === 0
             ? `Nothing is recorded for ${facet} yet. Run capture on the device or add an item above.`
@@ -148,7 +168,7 @@ export function StateStore({
         </div>
       )}
       <div className="px-4 py-2 border-t border-[#232834] text-xs font-mono text-[#94A3B8]">
-        {shown.length} of {total} items
+        {data ? `${shown.length} of ${total} items` : "Loading…"}
       </div>
     </Card>
   )

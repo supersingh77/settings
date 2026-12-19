@@ -75,7 +75,9 @@ async function source(ctx: Ctx, directory: string, wanted: string | undefined): 
   if (result.code !== 0) {
     return outcome(Exit.failed, { code: result.code, err: result.err.trim() }, renderMailSource)
   }
-  return outcome(Exit.ok, { target }, renderMailSource)
+  const status = await ctx.env.run({ argv: ["git", "status", "--porcelain"], cwd: ctx.root })
+  const uncommitted = status.code === 0 ? status.out.split("\n").filter((line) => line.trim() !== "").length : 0
+  return outcome(Exit.ok, { target, uncommitted }, renderMailSource)
 }
 
 function boxVerb(name: Box, directory: string): Verb {

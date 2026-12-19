@@ -1,12 +1,13 @@
 import { existsSync } from "node:fs"
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { connect } from "node:net"
-import { homedir } from "node:os"
+import { uptime } from "node:os"
 import { join } from "node:path"
 import { Exit, PreconditionError, WrongForm } from "../core/errors"
 import type { DshStart, DshStop } from "./contract"
 import { outcome, type Ctx, type Outcome, type Verb } from "./ctx"
 import { renderDshStart, renderDshStop } from "./report"
+import { home } from "../runtime/home"
 
 const PORT = 3080
 const START_TIMEOUT_MS = 30_000
@@ -17,7 +18,7 @@ const NOT_INSTALLED =
 type Launch = { argv: string[]; env: Record<string, string> }
 
 function paths() {
-  const dir = join(homedir(), ".local/share/dsh")
+  const dir = join(home(), ".local/share/dsh")
   return { dir, log: join(dir, "dsh.log"), pid: join(dir, "dsh.pid") }
 }
 
@@ -55,6 +56,7 @@ async function readPid(path: string): Promise<number | undefined> {
   try {
     const pid = Number((await readFile(path, "utf8")).trim())
     if (!Number.isInteger(pid) || pid <= 0) return undefined
+    if ((await stat(path)).mtimeMs < Date.now() - uptime() * 1000) return undefined
     process.kill(pid, 0)
     return pid
   } catch {

@@ -76,5 +76,6 @@ export const renderMailAcked = (data: MailAcked): string => `removed ${data.path
 export const renderMailSource = (data: MailSource): string => {
   if (data.dryRun) return (data.argv ?? []).join(" ")
   if (data.code !== undefined) return data.err || "git archive failed"
-  return `wrote ${data.target ?? ""}`
+  const wrote = `wrote ${data.target ?? ""}`
+  return data.uncommitted ? `${wrote}\nwarning: ${data.uncommitted} uncommitted change(s) are not in the archive; commit first` : wrote
 }

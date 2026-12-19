@@ -1,17 +1,17 @@
 import { stat } from "node:fs/promises"
-import { homedir } from "node:os"
 import { join } from "node:path"
 import { Exit, PreconditionError } from "../core/errors"
 import type { Uad } from "./contract"
 import { outcome, type Outcome, type Verb } from "./ctx"
 import { renderUad } from "./report"
+import { home } from "../runtime/home"
 
 const uad: Verb = {
   name: "uad",
   usage: "uad [--dry-run]",
   mutates: "host",
   run: async (ctx): Promise<Outcome> => {
-    const desktop = join(homedir(), ".local/share/applications/uad-ng.desktop")
+    const desktop = join(home(), ".local/share/applications/uad-ng.desktop")
     try {
       await stat(desktop)
     } catch {

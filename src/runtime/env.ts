@@ -1,8 +1,8 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises"
-import { homedir } from "node:os"
 import { dirname, join } from "node:path"
 import { type Cmd, type Env, type RunResult, wrap } from "../core/facet"
 import { isMissing } from "./files"
+import { home } from "./home"
 import { runRecipe } from "./recipe/install"
 
 async function toolboxName(): Promise<string> {
@@ -84,7 +84,7 @@ export function realEnv(root: string, say: (line: string) => void): Env {
     say,
     install: async (recipe, action) =>
       runRecipe(recipe, action, {
-        home: homedir(),
+        home: home(),
         toolbox: await toolboxName(),
         run,
         say,

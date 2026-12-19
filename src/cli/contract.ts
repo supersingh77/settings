@@ -71,7 +71,7 @@ export type PlanData = {
 }
 export type MailPut = { id: string; path: string }
 export type MailAcked = { acked: string; path: string }
-export type MailSource = { dryRun?: boolean; target?: string; argv?: string[]; code?: number; err?: string }
+export type MailSource = { dryRun?: boolean; target?: string; uncommitted?: number; argv?: string[]; code?: number; err?: string }
 
 export type VerbData = {
   describe: Describe

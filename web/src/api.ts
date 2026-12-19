@@ -12,11 +12,16 @@ const ApiResultSchema = z.object({ code: z.number(), out: z.string(), err: z.str
 const FailureSchema = z.object({ error: z.string() })
 
 async function post(argv: string[]): Promise<ApiResult> {
-  const response = await fetch("/api/run", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ argv }),
-  })
+  let response: Response
+  try {
+    response = await fetch("/api/run", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ argv }),
+    })
+  } catch {
+    return { code: 5, out: "", err: "cannot reach the console server; is `bun run web` still running?" }
+  }
   const body: unknown = await response.json().catch(() => undefined)
   if (!response.ok) {
     const failure = FailureSchema.safeParse(body)

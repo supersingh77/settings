@@ -1,17 +1,19 @@
 import { readFile, readdir, readlink, unlink, writeFile } from "node:fs/promises"
-import { homedir } from "node:os"
 import { join } from "node:path"
 import { Exit } from "../core/errors"
 import { isRetiredLink, withBashrcHook, withProfileHook } from "../core/hooks"
 import type { ShellChanges } from "./contract"
 import { outcome, type Ctx, type Outcome, type Verb } from "./ctx"
 import { renderShell } from "./report"
+import { isMissing } from "../runtime/files"
+import { home as homeDir } from "../runtime/home"
 
 async function updateFile(ctx: Ctx, path: string, transform: (text: string) => string, mustExist: boolean, changes: string[]): Promise<void> {
   let current = ""
   try {
     current = await readFile(path, "utf8")
-  } catch {
+  } catch (error) {
+    if (!isMissing(error)) throw error
     if (mustExist) return
   }
   const next = transform(current)
@@ -25,7 +27,7 @@ const shell: Verb = {
   usage: "shell [--dry-run]",
   mutates: "host",
   run: async (ctx): Promise<Outcome> => {
-    const home = homedir()
+    const home = homeDir()
     const changes: string[] = []
     await updateFile(ctx, join(home, ".bashrc"), (text) => withBashrcHook(text, ctx.root), false, changes)
     await updateFile(ctx, join(home, ".bash_profile"), withProfileHook, true, changes)

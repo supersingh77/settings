@@ -1,53 +1,8 @@
 import { useCallback, useState } from "react"
 import { api, useLoad, type Box, type MailShow } from "../api"
 import { verbs } from "../verbs"
-import { Card, Empty, Failure, Heading, Loading, Pre, Segmented, inputClass, primaryButton, ghostButton } from "./ui"
-
-function Compose({ devices, onDone }: { devices: string[]; onDone: () => void }) {
-  const [to, setTo] = useState(devices[0] ?? "")
-  const [subject, setSubject] = useState("")
-  const [kind, setKind] = useState("note")
-  const [body, setBody] = useState("")
-  const [error, setError] = useState("")
-
-  async function send() {
-    const res = await api.run(verbs.mail.put(to, subject, kind, body))
-    if (res.code === 0) {
-      setSubject("")
-      setBody("")
-      setError("")
-      onDone()
-    } else {
-      setError(res.err || res.out)
-    }
-  }
-
-  return (
-    <Card className="p-4 mb-6 space-y-3">
-      <div className="text-sm font-semibold">New Message</div>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <input className={`${inputClass} font-mono`} list="mail-targets" placeholder="to" value={to} onChange={(e) => setTo(e.target.value)} />
-        <datalist id="mail-targets">
-          {devices.map((id) => (
-            <option key={id} value={id} />
-          ))}
-        </datalist>
-        <input
-          className={`${inputClass} font-mono`}
-          placeholder="subject-slug"
-          value={subject}
-          onChange={(e) => setSubject(e.target.value)}
-        />
-        <input className={`${inputClass} font-mono`} placeholder="kind" value={kind} onChange={(e) => setKind(e.target.value)} />
-      </div>
-      <textarea className={`${inputClass} w-full h-24 font-mono text-xs`} placeholder="Message body" value={body} onChange={(e) => setBody(e.target.value)} />
-      {error ? <div className="text-xs font-mono text-[#FCA5A5] whitespace-pre-wrap">{error}</div> : null}
-      <button className={primaryButton} disabled={to === "" || subject === "" || body === ""} onClick={send}>
-        Send to Outbox
-      </button>
-    </Card>
-  )
-}
+import { Compose } from "./MailCompose"
+import { Card, Empty, Failure, Heading, Loading, Pre, Segmented, primaryButton, ghostButton } from "./ui"
 
 export function MailView() {
   const [box, setBox] = useState<Box>("inbox")
@@ -61,6 +16,7 @@ export function MailView() {
   const [composing, setComposing] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState("")
+  const [actionError, setActionError] = useState("")
   const [open, setOpen] = useState<MailShow | undefined>()
 
   if (error) return <Failure message={error} />
@@ -68,12 +24,22 @@ export function MailView() {
   if (!messages) return <Loading />
 
   async function show(name: string) {
-    setOpen(await api.mailShow(box, name))
+    setActionError("")
+    try {
+      setOpen(await api.mailShow(box, name))
+    } catch (failure) {
+      setActionError(failure instanceof Error ? failure.message : String(failure))
+    }
   }
 
   async function ack(name: string) {
     if (!window.confirm(`Remove ${name} from ${box}?`)) return
-    await api.run(verbs.mail.ack(box, name))
+    const res = await api.run(verbs.mail.ack(box, name))
+    if (res.code !== 0) {
+      setActionError(res.err || res.out || `exit ${res.code}`)
+      return
+    }
+    setActionError("")
     setOpen(undefined)
     reload()
   }
@@ -87,6 +53,7 @@ export function MailView() {
       setExportError(res.err || res.out || `exit ${res.code}`)
       return
     }
+    setExportError(res.err.split("\n").find((line) => line.startsWith("warning:")) ?? "")
     setBox("outbox")
     setOpen(undefined)
     reload()
@@ -119,6 +86,7 @@ export function MailView() {
       </div>
 
       {exportError ? <Failure message={exportError} /> : null}
+      {actionError ? <Failure message={actionError} /> : null}
 
       {composing ? (
         <Compose

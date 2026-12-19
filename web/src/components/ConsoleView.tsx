@@ -75,6 +75,7 @@ export function ConsoleView({ describe, initial }: { describe: Describe; initial
             <span className="pl-3 pr-2 font-mono text-sm text-[#94A3B8] select-none">dev</span>
             <input
               ref={inputRef}
+              aria-label="dev command"
               className="flex-1 bg-transparent py-1.5 pr-3 font-mono text-sm text-[#F1F5F9] outline-none focus-visible:outline-none"
               value={line}
               spellCheck={false}
@@ -125,9 +126,15 @@ export function ConsoleView({ describe, initial }: { describe: Describe; initial
                 type="button"
                 className={`${ghostButton} flex items-center gap-1`}
                 onClick={() => {
-                  void navigator.clipboard?.writeText(mode === "text" ? text : json)
-                  setCopied(true)
-                  setTimeout(() => setCopied(false), 1500)
+                  const write = navigator.clipboard?.writeText(mode === "text" ? text : json)
+                  if (!write) return
+                  void write.then(
+                    () => {
+                      setCopied(true)
+                      setTimeout(() => setCopied(false), 1500)
+                    },
+                    () => setCopied(false),
+                  )
                 }}
               >
                 {copied ? <Check className="w-3.5 h-3.5 text-[#86EFAC]" /> : <Copy className="w-3.5 h-3.5" />}
