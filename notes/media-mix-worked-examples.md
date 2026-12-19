@@ -216,6 +216,84 @@ bun run dev media mix "Z:\recordings\2026-12-14 02-23-26.mkv" "Z:\recordings\202
 
 The result is -18.0 LUFS integrated, 11.1 LU range and -2.7 dBFS true peak, with the video stream bit-exact against the source.
 
+## Example ten: a dead desktop track over a long session
+
+The desktop track of this recording is digital silence for the whole session, so the mix names only the two microphones. The session runs past fifty minutes, long enough for the clock error between the two mics to show.
+
+| Track | Integrated | True peak |
+|---|---:|---:|
+| desktop | -70.0 LUFS | -inf dBFS |
+| wired mic | -20.0 LUFS | -4.8 dBFS |
+| wireless mic | -36.3 LUFS | -6.3 dBFS |
+
+The wireless mic trails the wired one by 52.8 ms at the start of the session and the gap grows 12.2 ppm, so it is about 91 ms behind by the end. The flush offset is 46.3 ms, not the 52.8 ms the arithmetic gives, for the same reason as the example above.
+
+```powershell
+bun run dev media mix "Z:\recordings\2026-12-14 12-47-32.mkv" "Z:\recordings\2026-12-14 12-47-32 - balanced audio mix.mp4" --track 1=0.3 --track 2=16.3 --offset 2=-46.3 --drift 2=12
+```
+
+The result is -17.8 LUFS integrated, 6.4 LU range and -2.5 dBFS true peak, with the video stream bit-exact against the source. The wireless mic lands 3 dB under the wired one over the speaking frames.
+
+The first attempt gave the wired mic 1.0 dB and the wireless 17.0 dB, and measured -17.3 LUFS with a -2.4 dBFS true peak. Pulling every track down 0.7 dB to reach the target moved the integrated loudness only 0.5 dB and the true peak hardly at all, because the limiter takes the difference. A mix that sits against the limiter does not move as much as the gains suggest.
+
+## Example eleven: a short recording with two mics and no desktop
+
+The desktop track is silent from the first second to the last, so the mix names only the two microphones. The session runs under four minutes, which is short enough that the lag measurement scatters.
+
+| Track | Integrated | True peak |
+|---|---:|---:|
+| desktop | -70.0 LUFS | -inf dBFS |
+| wired mic | -17.9 LUFS | -5.0 dBFS |
+| wireless mic | -30.9 LUFS | -0.7 dBFS |
+
+The wireless mic trails the wired one by about 37.5 ms. Its correlation with the wired mic never reaches the high threshold, and a lag fitted from the windows that do qualify comes out negative, so no drift is applied: a global correlation over the whole file gives the lag, and the width of its broad peak says the resolution is a few milliseconds either way.
+
+The wireless mic reads 13.0 dB below the wired one over the whole file but 17.6 dB below it over the speaking frames, because its noise floor never falls as far. It is peaky as well: its true peak sits far above its integrated loudness, so the lift pushes its brief transients past the limiter's ceiling and the limiter shapes those moments.
+
+```powershell
+bun run dev media mix "Z:\recordings\2026-12-18 23-38-48.mkv" "Z:\recordings\2026-12-18 23-38-48 - balanced audio mix.mp4" --track 1=-2.3 --track 2=12.3 --offset 2=-37.5
+```
+
+The result is -17.7 LUFS integrated, 9.2 LU range and -2.7 dBFS true peak, with the video stream bit-exact against the source. The first attempt gave the wired mic -1.1 dB and the wireless 13.5 dB and measured -16.8 LUFS; pulling both down 1.2 dB moved the integrated loudness 0.9 dB, because the limiter took the rest.
+
+## Example twelve: one live mic and two silent tracks
+
+Only the wired mic carries anything here: the desktop track and the wireless headset track are both digital silence from the first second to the last, so there is no second microphone to align and no clock error to cancel.
+
+| Track | Integrated | True peak |
+|---|---:|---:|
+| desktop | -70.0 LUFS | -inf dBFS |
+| wired mic | -16.3 LUFS | -5.6 dBFS |
+| wireless mic | -70.0 LUFS | -inf dBFS |
+
+The mix still names two tracks, because the verb takes at least two, and the silent one contributes nothing to the sum.
+
+```powershell
+bun run dev media mix "Z:\recordings\2026-12-19 18-33-49.mkv" "Z:\recordings\2026-12-19 18-33-49 - balanced audio mix.mp4" --track 1=-1.7 --track 0=0
+```
+
+The result is -18.0 LUFS integrated and 7.0 LU range, with the video stream bit-exact against the source. Its true peak is -7.2 dBFS, a long way under the limiter's ceiling: with one quiet track the limiter never engages, so the peaks stay where the recording put them and only the integrated loudness gets set. The CLI calls the result noisy, which is the wired mic's own floor rather than anything the mix can repair, and the silent headset track cannot add a clean voice to cover it.
+
+## Example thirteen: one voice, a silent headset and a short desktop burst
+
+The wireless headset track is silent again, so there is nothing to align and the lag measurement answers with noise: the correlation between the two mics is zero at every lag and the per-window search wanders over its whole range.
+
+| Track | Integrated | True peak |
+|---|---:|---:|
+| desktop | -21.1 LUFS | -9.8 dBFS |
+| wired mic | -16.0 LUFS | -5.2 dBFS |
+| wireless mic | -70.0 LUFS | -inf dBFS |
+
+The desktop track is live but only for one minute in the middle of the session, and its integrated loudness hides that: the loudness measurement counts the minute that carries sound while the envelope reads silence for nine tenths of the recording. What it carries is a short burst of system sound, and it is not the voice, because its correlation with the mic is 0.02 and nothing in the mix doubles up.
+
+The burst peaks eleven decibels under the voice in the same stretch, so it stays a background sound rather than a distraction.
+
+```powershell
+bun run dev media mix "Z:\recordings\2026-12-19 18-42-16.mkv" "Z:\recordings\2026-12-19 18-42-16 - balanced audio mix.mp4" --track 0=-6.0 --track 1=-2.0
+```
+
+The result is -18.0 LUFS integrated, 7.9 LU range and -7.3 dBFS true peak, with the video stream bit-exact against the source. The true peak sits well under the limiter's ceiling, because the voice alone never reaches it.
+
 ## Cutting a part out of a mix
 
 Cut the mixed file, not the source, so the audio is encoded once and the video stays bit-exact. A copy cannot start mid-frame, so it starts on the nearest keyframe at or before the requested time. In the ten minute take the keyframes sit 4.167 s apart and the last one before the six minute mark is at 358.333 s.
