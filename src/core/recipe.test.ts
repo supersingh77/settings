@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { antigravityLatest, expand, githubLatest, matchAsset } from "./recipe"
+import { AntigravityReleases, antigravityLatest, expand, GithubRelease, githubLatest, matchAsset, parseDigest } from "./recipe"
 
 const release = {
   tag_name: "v1.2.3",
@@ -35,4 +35,34 @@ test("antigravity releases use version and execution id", () => {
   )
   expect(result).toEqual({ version: "2.0.0-42", url: "https://example.test/2.0.0-42/app.tar.gz" })
   expect(() => antigravityLatest([], "x")).toThrow()
+})
+
+const HASH = "a".repeat(64)
+
+test("a rule with only a prefix or only a suffix still matches", () => {
+  expect(matchAsset(release, { prefix: "app-linux" })).toBe("https://example.test/app")
+  expect(matchAsset(release, { suffix: ".AppImage" })).toBe("https://example.test/app")
+  expect(matchAsset(release, {})).toBe("")
+})
+
+test("github releases carry the asset sha256 when the api provides one", () => {
+  const signed = { tag_name: "v1.0.0", assets: [{ name: "a", browser_download_url: "https://example.test/a", digest: `sha256:${HASH.toUpperCase()}` }] }
+  expect(githubLatest(signed, { name: "a" })).toEqual({ version: "1.0.0", url: "https://example.test/a", sha256: HASH })
+  const unsigned = { tag_name: "v1.0.0", assets: [{ name: "a", browser_download_url: "https://example.test/a", digest: null }] }
+  expect(githubLatest(unsigned, { name: "a" })).toEqual({ version: "1.0.0", url: "https://example.test/a" })
+})
+
+test("only well-formed sha256 digests are accepted", () => {
+  expect(parseDigest(`sha256:${HASH}`)).toBe(HASH)
+  for (const bad of [undefined, null, "", "md5:abc", "sha256:abc", `sha512:${HASH}`, `sha256:${HASH}zz`]) {
+    expect(parseDigest(bad)).toBeUndefined()
+  }
+})
+
+test("release payloads are validated and numeric execution ids are accepted", () => {
+  expect(GithubRelease.safeParse({ tag_name: 5 }).success).toBe(false)
+  expect(GithubRelease.safeParse({ tag_name: "v1", assets: "x" }).success).toBe(false)
+  const parsed = AntigravityReleases.parse([{ version: "2.0.0", execution_id: 42 }])
+  expect(antigravityLatest(parsed, "https://example.test/{version}-{execution}").version).toBe("2.0.0-42")
+  expect(AntigravityReleases.safeParse({}).success).toBe(false)
 })

@@ -1,7 +1,8 @@
 import { chmod, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import type { InstallAction, RunResult } from "../../core/facet"
-import { antigravityLatest, githubLatest, type Recipe } from "../../core/recipe"
+import type { z } from "zod"
+import { AntigravityReleases, antigravityLatest, GithubRelease, githubLatest, type Latest, type Recipe } from "../../core/recipe"
 import type { InstallContext } from "./context"
 import { download, fetchJson } from "./download"
 import { expander, integrate, pathsOf, type Paths } from "./integrate"
@@ -15,14 +16,20 @@ async function exists(path: string): Promise<boolean> {
   }
 }
 
-async function latest(recipe: Recipe): Promise<{ version: string; url: string }> {
+function expectShape<T>(schema: z.ZodType<T>, value: unknown, what: string): T {
+  const result = schema.safeParse(value)
+  if (!result.success) throw new Error(`unexpected ${what} response`)
+  return result.data
+}
+
+async function latest(recipe: Recipe): Promise<Latest> {
   const source = recipe.source
   if (source.kind === "github") {
     const release = await fetchJson(`https://api.github.com/repos/${source.repo}/releases/latest`)
-    return githubLatest(release as never, source.asset)
+    return githubLatest(expectShape(GithubRelease, release, `${source.repo} release`), source.asset)
   }
   const releases = await fetchJson(source.api)
-  return antigravityLatest(releases as never, source.download)
+  return antigravityLatest(expectShape(AntigravityReleases, releases, "antigravity release list"), source.download)
 }
 
 async function installedVersion(paths: Paths): Promise<string> {
@@ -42,11 +49,11 @@ async function writeVersion(paths: Paths, version: string): Promise<void> {
   await writeFile(path, version + "\n")
 }
 
-async function putBinary(url: string, target: string): Promise<void> {
+async function putBinary(url: string, target: string, sha256?: string): Promise<void> {
   await mkdir(dirname(target), { recursive: true })
   const partial = target + ".part"
   try {
-    await download(url, partial)
+    await download(url, partial, sha256)
     await chmod(partial, 0o755)
     await rm(target, { force: true })
     await rename(partial, target)
@@ -55,13 +62,13 @@ async function putBinary(url: string, target: string): Promise<void> {
   }
 }
 
-async function putAppImage(url: string, target: string, ctx: InstallContext): Promise<void> {
+async function putAppImage(url: string, target: string, ctx: InstallContext, sha256?: string): Promise<void> {
   const parent = dirname(target)
   await mkdir(parent, { recursive: true })
   const scratch = await mkdtemp(join(parent, ".appimage-"))
   try {
     const image = join(scratch, "app.AppImage")
-    await download(url, image)
+    await download(url, image, sha256)
     await chmod(image, 0o755)
     const result = await ctx.run({ argv: [image, "--appimage-extract"], cwd: scratch })
     const extracted = join(scratch, "squashfs-root")
@@ -80,12 +87,13 @@ async function putTarball(
   target: string,
   install: { replace: string; verify: string },
   ctx: InstallContext,
+  sha256?: string,
 ): Promise<void> {
   await mkdir(target, { recursive: true })
   const scratch = await mkdtemp(join(target, ".download-"))
   try {
     const archive = join(scratch, "payload.tar.gz")
-    await download(url, archive)
+    await download(url, archive, sha256)
     await rm(join(target, install.replace), { recursive: true, force: true })
     const result = await ctx.run({ argv: ["tar", "-xzf", archive, "-C", target] })
     if (result.code !== 0) throw new Error(`tar failed: ${result.err.trim()}`)
@@ -121,9 +129,9 @@ async function installRecipe(recipe: Recipe, ctx: InstallContext): Promise<RunRe
   if (!(await exists(paths.install ?? "")) || installed !== release.version) {
     ctx.say(`install ${recipe.id} ${release.version} (installed: ${installed || "none"})`)
     const target = paths.install ?? ""
-    if (recipe.install.kind === "tarball") await putTarball(release.url, target, recipe.install, ctx)
-    else if (recipe.install.kind === "appimage") await putAppImage(release.url, target, ctx)
-    else await putBinary(release.url, target)
+    if (recipe.install.kind === "tarball") await putTarball(release.url, target, recipe.install, ctx, release.sha256)
+    else if (recipe.install.kind === "appimage") await putAppImage(release.url, target, ctx, release.sha256)
+    else await putBinary(release.url, target, release.sha256)
     await writeVersion(paths, release.version)
     changed += 1
   }

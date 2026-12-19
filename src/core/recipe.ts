@@ -49,34 +49,53 @@ export function expand(template: string, values: Record<string, string>): string
   return text
 }
 
-export type Release = { tag_name?: string; assets?: Array<{ name?: string; browser_download_url?: string }> }
+const ReleaseAsset = z.object({
+  name: z.string().optional(),
+  browser_download_url: z.string().optional(),
+  digest: z.string().nullish(),
+})
+export const GithubRelease = z.object({ tag_name: z.string().optional(), assets: z.array(ReleaseAsset).optional() })
+export type Release = z.infer<typeof GithubRelease>
 export type AssetRule = { name?: string; prefix?: string; suffix?: string }
+export type Latest = { version: string; url: string; sha256?: string }
+
+function findAsset(release: Release, rule: AssetRule): z.infer<typeof ReleaseAsset> | undefined {
+  if (rule.name === undefined && rule.prefix === undefined && rule.suffix === undefined) return undefined
+  return (release.assets ?? []).find((asset) => {
+    if (!asset.browser_download_url) return false
+    const name = asset.name ?? ""
+    if (rule.name !== undefined) return name === rule.name
+    return name.startsWith(rule.prefix ?? "") && name.endsWith(rule.suffix ?? "")
+  })
+}
 
 export function matchAsset(release: Release, rule: AssetRule): string {
-  for (const asset of release.assets ?? []) {
-    const name = asset.name ?? ""
-    const matched =
-      rule.name !== undefined
-        ? name === rule.name
-        : rule.prefix !== undefined && rule.suffix !== undefined && name.startsWith(rule.prefix) && name.endsWith(rule.suffix)
-    if (matched && asset.browser_download_url) return asset.browser_download_url
-  }
-  return ""
+  return findAsset(release, rule)?.browser_download_url ?? ""
 }
 
-export function githubLatest(release: Release, rule: AssetRule): { version: string; url: string } {
+export function parseDigest(digest: string | null | undefined): string | undefined {
+  return /^sha256:([0-9a-f]{64})$/i.exec(digest ?? "")?.[1]?.toLowerCase()
+}
+
+export function githubLatest(release: Release, rule: AssetRule): Latest {
   const version = (release.tag_name ?? "").replace(/^v/, "")
-  const url = matchAsset(release, rule)
+  const asset = findAsset(release, rule)
+  const url = asset?.browser_download_url ?? ""
   if (version === "" || url === "") throw new Error("release has no version or no matching asset")
-  return { version, url }
+  const sha256 = parseDigest(asset?.digest)
+  return sha256 === undefined ? { version, url } : { version, url, sha256 }
 }
 
-export type AntigravityRelease = { version?: string; execution_id?: string }
+const ExecutionId = z.union([z.string(), z.number()]).transform(String)
+export const AntigravityReleases = z.array(
+  z.object({ version: z.string().optional(), execution_id: ExecutionId.optional() }),
+)
+export type AntigravityRelease = z.infer<typeof AntigravityReleases>[number]
 
 export function antigravityLatest(
   releases: readonly AntigravityRelease[],
   template: string,
-): { version: string; url: string } {
+): Latest {
   const newest = releases[0]
   if (!newest?.version || newest.execution_id === undefined) throw new Error("release list is empty")
   const version = newest.version + "-" + newest.execution_id
