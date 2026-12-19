@@ -1,4 +1,4 @@
-import { stat, unlink, writeFile } from "node:fs/promises"
+import { unlink, writeFile } from "node:fs/promises"
 import { resolve } from "node:path"
 import { Exit, PreconditionError, UsageError, WrongForm } from "../core/errors"
 import type { RunResult } from "../core/facet"
@@ -11,6 +11,8 @@ import { ffmpegArgv, isWindows } from "../runtime/media"
 import type { MediaCommandData, MicData, MicReading } from "./contract"
 import { outcome, type Ctx, type Outcome, type Verb } from "./ctx"
 import { measureAlign } from "./media-align"
+import { gainDb, lufs, positive } from "./media-args"
+import { fileProblem } from "./media-io"
 import { measureLevels } from "./media-levels"
 import { measurePlan } from "./media-plan"
 import { probeFile, probeOffsetMs } from "./media-probe"
@@ -20,12 +22,12 @@ const TRACK_ACTIONS = new Set(["mix", "levels", "extract", "gain", "normalize", 
 const TIME = /^(?:\d+(?:\.\d+)?|\d{1,2}:\d{1,2}(?::\d{1,2}(?:\.\d+)?)?)$/
 
 const done = (code: number, data: MediaCommandData): Outcome => outcome(code, data, renderMediaCommand)
+const failed = (result: RunResult, argv: string[]): Outcome => done(Exit.failed, { code: result.code, err: result.err.trim(), argv })
 
 async function inputProblem(paths: readonly string[]): Promise<string | undefined> {
   for (const path of paths) {
-    const info = await stat(path).catch(() => null)
-    if (info === null) return `not found: ${path}`
-    if (!info.isFile()) return `not a file: ${path}`
+    const problem = await fileProblem(path)
+    if (problem !== undefined) return problem
   }
   return undefined
 }
@@ -41,7 +43,7 @@ async function command(ctx: Ctx, file: mediaModule.MediaCommand, inputs: readonl
   const problem = await inputProblem(inputs)
   if (problem !== undefined) throw new PreconditionError(problem)
   const result = await ctx.env.run({ argv })
-  if (result.code !== 0) return done(Exit.failed, { code: result.code, err: result.err.trim(), argv })
+  if (result.code !== 0) return failed(result, argv)
   return done(Exit.ok, { output: file.output })
 }
 
@@ -68,14 +70,6 @@ async function join(ctx: Ctx, first: string, second: string, output?: string): P
   } finally {
     await unlink(file.list).catch(() => {})
   }
-}
-
-function positive(ctx: Ctx, key: string, fallback: number): number {
-  const raw = ctx.args.values[key]?.[0]
-  if (raw === undefined) return fallback
-  const value = Number(raw)
-  if (!Number.isFinite(value) || value <= 0) throw new UsageError(`--${key} needs a positive number`)
-  return value
 }
 
 async function mic(ctx: Ctx): Promise<Outcome> {
@@ -118,24 +112,6 @@ function audioIndex(ctx: Ctx, action: string): number | undefined {
   return Number(value)
 }
 
-function gainDb(value: string): number {
-  const number = Number(value)
-  if (value.trim() === "" || !Number.isFinite(number) || number < -60 || number > 24) {
-    throw new UsageError("media gain needs dB from -60 to 24")
-  }
-  return number
-}
-
-function lufs(ctx: Ctx): number {
-  const raw = ctx.args.values.target?.[0]
-  if (raw === undefined) return -18
-  const value = Number(raw)
-  if (raw.trim() === "" || !Number.isFinite(value) || value < -40 || value > -5) {
-    throw new UsageError("--target needs LUFS from -40 to -5")
-  }
-  return value
-}
-
 async function normalize(ctx: Ctx, file: string, output?: string, stream?: number): Promise<Outcome> {
   const target = lufs(ctx)
   const measure = ffmpegArgv(loudnormMeasure(file, target, isWindows() ? "NUL" : "-", stream))
@@ -147,13 +123,13 @@ async function normalize(ctx: Ctx, file: string, output?: string, stream?: numbe
   const problem = await inputProblem([file])
   if (problem !== undefined) throw new PreconditionError(problem)
   const measured = await ctx.env.run({ argv: measure })
-  if (measured.code !== 0) return done(Exit.failed, { code: measured.code, err: measured.err.trim(), argv: measure })
+  if (measured.code !== 0) return failed(measured, measure)
   const loudness = parseLoudnorm(measured.out + measured.err)
   if (loudness === null) return done(Exit.failed, { err: "cannot read the loudnorm measurement", argv: measure })
   if (loudness.input_i === "-inf") return done(Exit.failed, { err: "normalize found no measurable audio", argv: measure })
   const command = normalizeAudio(file, target, loudness, output, stream)
   const result = await ctx.env.run({ argv: ffmpegArgv(command.argv) })
-  if (result.code !== 0) return done(Exit.failed, { code: result.code, err: result.err.trim(), argv: ffmpegArgv(command.argv) })
+  if (result.code !== 0) return failed(result, ffmpegArgv(command.argv))
   return done(Exit.ok, { output: command.output })
 }
 

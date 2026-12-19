@@ -2,11 +2,8 @@ import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { homedir } from "node:os"
 import { dirname, join } from "node:path"
 import { type Cmd, type Env, type RunResult, wrap } from "../core/facet"
+import { isMissing } from "./files"
 import { runRecipe } from "./recipe/install"
-
-function isMissing(error: unknown): boolean {
-  return (error as { code?: string }).code === "ENOENT"
-}
 
 async function toolboxName(): Promise<string> {
   try {

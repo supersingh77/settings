@@ -1,11 +1,12 @@
-import { mkdtemp, readFile, rm, stat } from "node:fs/promises"
+import { mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { ALIGN_RENDER_RATE, alignEnvelopes, correctedOffset, envelopeCommand, rmsEnvelope } from "../core/media-align"
-import { Exit, PreconditionError, UsageError } from "../core/errors"
+import { Exit, UsageError } from "../core/errors"
 import { ffmpegArgv } from "../runtime/media"
 import type { AlignData } from "./contract"
 import { outcome, type Ctx, type Outcome } from "./ctx"
+import { requireFile, runOrFail } from "./media-io"
 import { renderAlign } from "./report"
 
 function trackPair(ctx: Ctx): [number, number] {
@@ -29,12 +30,7 @@ function toFloat32(bytes: Buffer): Float32Array {
 
 export async function readEnvelope(ctx: Ctx, file: string, track: number, dir: string, name: string): Promise<Float32Array> {
   const outPath = join(dir, name)
-  const argv = ffmpegArgv(envelopeCommand(file, track, outPath))
-  const res = await ctx.env.run({ argv })
-  if (res.code !== 0) {
-    const detail = res.err.trim() || `ffmpeg exited ${res.code}`
-    throw new PreconditionError(`cannot read track ${track}: ${detail}`)
-  }
+  await runOrFail(ctx, envelopeCommand(file, track, outPath), `cannot read track ${track}`)
   return rmsEnvelope(toFloat32(await readFile(outPath)), ALIGN_RENDER_RATE)
 }
 
@@ -55,16 +51,12 @@ export async function readChainedEnvelope(
   filter: string,
 ): Promise<Float32Array> {
   const outPath = join(dir, name)
-  const argv = ffmpegArgv([
+  const argv = [
     "ffmpeg", "-hide_banner", "-v", "error", "-y", "-i", file,
     "-map", `0:a:${track}`, "-af", filter,
     "-ac", "1", "-ar", String(ALIGN_RENDER_RATE), "-f", "f32le", outPath,
-  ])
-  const res = await ctx.env.run({ argv })
-  if (res.code !== 0) {
-    const detail = res.err.trim() || `ffmpeg exited ${res.code}`
-    throw new PreconditionError(`cannot read track ${track}: ${detail}`)
-  }
+  ]
+  await runOrFail(ctx, argv, `cannot read track ${track}`)
   return rmsEnvelope(toFloat32(await readFile(outPath)), ALIGN_RENDER_RATE)
 }
 
@@ -133,9 +125,7 @@ export async function measureAlign(ctx: Ctx, file: string): Promise<Outcome> {
     const data: AlignData = { dryRun: true, file, refTrack, targetTrack, argvs }
     return outcome(Exit.ok, data, renderAlign)
   }
-  const info = await stat(file).catch(() => null)
-  if (info === null) throw new PreconditionError(`not found: ${file}`)
-  if (!info.isFile()) throw new PreconditionError(`not a file: ${file}`)
+  await requireFile(file)
   const dir = await mkdtemp(join(tmpdir(), "dev-align-"))
   try {
     const { alignment } = await alignTracks(ctx, file, refTrack, targetTrack, dir)

@@ -7,7 +7,7 @@ import { Device, Tasks, type Task } from "../core/types"
 
 const TEXT = /\.(ts|tsx|json|jsonl|md|txt|css|html|ps1)$/
 
-function isMissing(error: unknown): boolean {
+export function isMissing(error: unknown): boolean {
   return (error as { code?: string }).code === "ENOENT"
 }
 

@@ -2,8 +2,9 @@ import { loudnessCommand, parseLoudness } from "../core/audio"
 import { PreconditionError } from "../core/errors"
 import { mixTrial, type MixTrack } from "../core/media"
 import { shiftGains, type PlannedTrack } from "../core/media-plan"
-import { ffmpegArgv, isWindows } from "../runtime/media"
+import { isWindows } from "../runtime/media"
 import type { Ctx } from "./ctx"
+import { runOrFail } from "./media-io"
 
 const TRIAL_ATTEMPTS = 3
 const TARGET_TOLERANCE_LUFS = 0.2
@@ -31,16 +32,8 @@ export async function correctToTarget(
   let predicted: number | null = null
   for (let attempt = 0; attempt < TRIAL_ATTEMPTS; attempt++) {
     const trial = mixTrial(file, mixTracksOf(current), trialPath)
-    const rendered = await ctx.env.run({ argv: ffmpegArgv(trial.argv) })
-    if (rendered.code !== 0) {
-      const detail = rendered.err.trim() || `ffmpeg exited ${rendered.code}`
-      throw new PreconditionError(`cannot render the trial mix: ${detail}`)
-    }
-    const loud = await ctx.env.run({ argv: ffmpegArgv(loudnessCommand(trialPath, isWindows())) })
-    if (loud.code !== 0) {
-      const detail = loud.err.trim() || `ffmpeg exited ${loud.code}`
-      throw new PreconditionError(`cannot measure the trial mix: ${detail}`)
-    }
+    await runOrFail(ctx, trial.argv, "cannot render the trial mix")
+    const loud = await runOrFail(ctx, loudnessCommand(trialPath, isWindows()), "cannot measure the trial mix")
     const measured = parseLoudness(loud.out + loud.err).lufs
     if (measured === null) throw new PreconditionError("cannot measure the trial mix")
     const delta = Number((targetLufs - measured).toFixed(2))

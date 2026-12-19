@@ -1,4 +1,4 @@
-import { mkdtemp, rm, stat } from "node:fs/promises"
+import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { loudnessCommand, parseLoudness } from "../core/audio"
@@ -9,6 +9,7 @@ import { ffmpegArgv, ffprobeArgv, isWindows } from "../runtime/media"
 import type { PlanData } from "./contract"
 import { outcome, type Ctx, type Outcome } from "./ctx"
 import { alignTracks } from "./media-align"
+import { requireFile, runOrFail } from "./media-io"
 import { correctToTarget } from "./media-plan-correction"
 import { probeFile } from "./media-probe"
 import { renderPlan } from "./report"
@@ -28,20 +29,14 @@ export async function measurePlan(ctx: Ctx, file: string, targetLufs: number): P
     const data: PlanData = { dryRun: true, file, targetLufs, argvs }
     return outcome(Exit.ok, data, renderPlan)
   }
-  const info = await stat(file).catch(() => null)
-  if (info === null) throw new PreconditionError(`not found: ${file}`)
-  if (!info.isFile()) throw new PreconditionError(`not a file: ${file}`)
+  await requireFile(file)
   const probe = await probeFile(ctx, file)
   const audioStreams = (probe.streams ?? []).filter((s) => s.codec_type === "audio")
   if (audioStreams.length === 0) throw new PreconditionError(`no audio streams in ${file}`)
   const windows = isWindows()
   const measured: MeasuredTrack[] = []
   for (const [index, stream] of audioStreams.entries()) {
-    const res = await ctx.env.run({ argv: ffmpegArgv(loudnessCommand(file, windows, index)) })
-    if (res.code !== 0) {
-      const detail = res.err.trim() || `ffmpeg exited ${res.code}`
-      throw new PreconditionError(`cannot measure track ${index}: ${detail}`)
-    }
+    const res = await runOrFail(ctx, loudnessCommand(file, windows, index), `cannot measure track ${index}`)
     const loud = parseLoudness(res.out + res.err)
     measured.push({
       stream: index,
