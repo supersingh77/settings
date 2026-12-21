@@ -9,7 +9,7 @@ import { outcome, type Ctx, type Outcome, type Verb } from "./ctx"
 import { renderDshStart, renderDshStop } from "./report"
 import { home } from "../runtime/home"
 
-const PORT = 3080
+const PORT = Number(process.env.DSH_PORT ?? 3080)
 const START_TIMEOUT_MS = 30_000
 const URL_LINE = /dsh web:\s*(https?:\/\/\S+)/
 const NOT_INSTALLED =

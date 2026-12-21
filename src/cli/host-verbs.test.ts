@@ -10,7 +10,7 @@ let dir: string
 let home: string
 let out: string[]
 let err: string[]
-const saved = { HOME: process.env.DEV_HOME, EXE: process.env.DSH_NODE_EXECUTABLE, CLI: process.env.DSH_INSTALL_DIR }
+const saved = { HOME: process.env.DEV_HOME, EXE: process.env.DSH_NODE_EXECUTABLE, CLI: process.env.DSH_INSTALL_DIR, PORT: process.env.DSH_PORT }
 
 function io(): Io {
   return {
@@ -28,7 +28,7 @@ async function exec(...argv: string[]): Promise<number> {
   return run(argv, { root: dir, io: io(), env: realEnv(dir, () => {}) })
 }
 
-function restore(key: "DEV_HOME" | "DSH_NODE_EXECUTABLE" | "DSH_INSTALL_DIR", value: string | undefined): void {
+function restore(key: "DEV_HOME" | "DSH_NODE_EXECUTABLE" | "DSH_INSTALL_DIR" | "DSH_PORT", value: string | undefined): void {
   if (value === undefined) delete process.env[key]
   else process.env[key] = value
 }
@@ -38,12 +38,16 @@ beforeEach(async () => {
   home = await mkdtemp(join(tmpdir(), "dev-home-"))
   await writeFile(join(dir, "package.json"), '{"name":"settings"}')
   process.env.DEV_HOME = home
+  const probe = Bun.listen({ hostname: "127.0.0.1", port: 0, socket: { data() {} } })
+  process.env.DSH_PORT = String(probe.port)
+  probe.stop(true)
 })
 
 afterEach(async () => {
   restore("DEV_HOME", saved.HOME)
   restore("DSH_NODE_EXECUTABLE", saved.EXE)
   restore("DSH_INSTALL_DIR", saved.CLI)
+  restore("DSH_PORT", saved.PORT)
   await rm(dir, { recursive: true, force: true })
   await rm(home, { recursive: true, force: true })
 })
@@ -83,8 +87,13 @@ test("shell fails clearly when .bashrc cannot be read as a file", async () => {
 test("shell removes only retired links that point into the old scripts", async () => {
   const bin = join(home, ".local/bin")
   await mkdir(bin, { recursive: true })
-  await symlink("/x/device/fedora-laptop/scripts/update-system", join(bin, "update-system"))
-  await symlink("/x/elsewhere/update-uad", join(bin, "update-uad"))
+  try {
+    await symlink("/x/device/fedora-laptop/scripts/update-system", join(bin, "update-system"))
+    await symlink("/x/elsewhere/update-uad", join(bin, "update-uad"))
+  } catch (error) {
+    if ((error as { code?: string }).code === "EPERM") return
+    throw error
+  }
   expect(await exec("shell", "--json")).toBe(0)
   const changes: string[] = JSON.parse(out[0] ?? "").changes
   expect(changes.some((line) => line.includes("update-system"))).toBe(true)

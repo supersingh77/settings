@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test"
 import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import type { Cmd, Env } from "../core/facet"
 import { realEnv } from "../runtime/env"
 import type { Io } from "./ctx"
 import { run } from "./run"
@@ -20,21 +21,36 @@ function io(): Io {
   }
 }
 
+let checkout = true
+let dirty = ""
+
+function gitEnv(): Env {
+  const real = realEnv(dir, () => {})
+  return {
+    ...real,
+    run: async (cmd: Cmd) => {
+      if (cmd.argv[0] !== "git") return real.run(cmd)
+      if (!checkout) return { code: 128, out: "", err: "fatal: not a git repository" }
+      if (cmd.argv[1] === "rev-parse") return { code: 0, out: "abc1234\n", err: "" }
+      if (cmd.argv[1] === "status") return { code: 0, out: dirty, err: "" }
+      const target = cmd.argv[cmd.argv.indexOf("-o") + 1] ?? ""
+      await writeFile(join(dir, target), "zip")
+      return { code: 0, out: "", err: "" }
+    },
+  }
+}
+
 async function exec(...argv: string[]): Promise<number> {
   out = []
   err = []
-  return run(argv, { root: dir, io: io(), env: realEnv(dir, () => {}) })
-}
-
-async function git(...argv: string[]): Promise<void> {
-  const proc = Bun.spawn(["git", "-c", "user.name=t", "-c", "user.email=t@t", ...argv], { cwd: dir, stdout: "ignore", stderr: "ignore" })
-  expect(await proc.exited).toBe(0)
+  return run(argv, { root: dir, io: io(), env: gitEnv() })
 }
 
 beforeEach(async () => {
+  checkout = true
+  dirty = ""
   dir = await mkdtemp(join(tmpdir(), "dev-box-"))
   await writeFile(join(dir, "package.json"), '{"name":"settings"}')
-  await writeFile(join(dir, ".gitignore"), "/mail/inbox/*\n/mail/outbox/*\n")
   await mkdir(join(dir, "mail/inbox"), { recursive: true })
   await mkdir(join(dir, "mail/outbox"), { recursive: true })
 })
@@ -84,28 +100,23 @@ test("the inbox has no put or source action", async () => {
 })
 
 test("outbox source outside a git checkout is a precondition failure", async () => {
+  checkout = false
   expect(await exec("outbox", "source", "--dry-run")).toBe(3)
 })
 
 test("outbox source dry-run names the archive without writing it", async () => {
-  await git("init", "-q")
-  await git("add", "-A")
-  await git("commit", "-q", "-m", "init")
   expect(await exec("outbox", "source", "--dry-run", "--json")).toBe(0)
   const data = JSON.parse(out[0] ?? "")
-  expect(data.target).toMatch(/^mail\/outbox\/dev-box-[A-Za-z0-9]+-[0-9a-f]+-20261125\.zip$/)
+  expect(data.target).toMatch(/^mail\/outbox\/dev-box-[A-Za-z0-9]+-abc1234-20261125\.zip$/)
   expect(data.argv.slice(0, 3)).toEqual(["git", "archive", "HEAD"])
   expect((await readdir(join(dir, "mail/outbox"))).length).toBe(0)
 })
 
 test("outbox source writes a named archive and warns about uncommitted work", async () => {
-  await git("init", "-q")
-  await git("add", "-A")
-  await git("commit", "-q", "-m", "init")
   expect(await exec("outbox", "source", "snapshot", "--json")).toBe(0)
   expect(JSON.parse(out[0] ?? "")).toEqual({ target: "mail/outbox/snapshot.zip", uncommitted: 0 })
   expect(err.join("\n")).not.toContain("warning")
-  await writeFile(join(dir, "package.json"), '{"name":"settings","x":1}')
+  dirty = " M package.json\n"
   expect(await exec("outbox", "source", "dirty", "--json")).toBe(0)
   expect(JSON.parse(out[0] ?? "").uncommitted).toBe(1)
   expect(err.join("\n")).toContain("warning: 1 uncommitted change(s)")
@@ -113,9 +124,6 @@ test("outbox source writes a named archive and warns about uncommitted work", as
 })
 
 test("outbox source rejects an archive name that could leave the folder", async () => {
-  await git("init", "-q")
-  await git("add", "-A")
-  await git("commit", "-q", "-m", "init")
   expect(await exec("outbox", "source", "../evil")).not.toBe(0)
   expect(await readdir(join(dir, "mail/outbox"))).toEqual([])
 })
