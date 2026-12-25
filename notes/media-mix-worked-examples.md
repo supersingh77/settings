@@ -24,6 +24,16 @@ Skip the silent desktop stream and apply the measured offset and clock drift to 
 bun run dev media mix "input.mkv" "output.mp4" --track 1=0.3 --track 2=16.3 --offset 2=-46.3 --drift 2=12
 ```
 
+## Dead desktop, two mics, no drift
+
+A camera-and-mic recording still carries a desktop track that recorded nothing, and the wireless mic can sit far below the wired one. With no clear clock trend the offset alone is enough:
+
+```powershell
+bun run dev media mix "input.mkv" "output.mp4" --track 1=-3.8 --track 2=16.8 --offset 2=-49.4
+```
+
+Measured on `2026-12-25 21-05-44.mkv`: −17.8 LUFS, −2.7 dBFS true peak, video bit-exact.
+
 ## Single live mic
 
 When only one track carries audio, `dev media plan` suggests `dev media gain` (or `dev media normalize`). To force a mix container anyway, pair it with a silent track at `0`:
