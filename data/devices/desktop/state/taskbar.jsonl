@@ -1,7 +1,14 @@
 {"id":"taskbar:Antigravity","a":{"target":"C:\\Users\\amar\\AppData\\Local\\Programs\\antigravity\\Antigravity.exe"}}
+{"id":"taskbar:Audacity 4.0","a":{"target":"C:\\Program Files\\Audacity 4\\bin\\Audacity4.exe"}}
 {"id":"taskbar:DeepSeek Harness","a":{"target":"C:\\Users\\amar\\AppData\\Local\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe"}}
 {"id":"taskbar:File Explorer","a":{}}
+{"id":"taskbar:Firefox","a":{"target":"C:\\Program Files\\Mozilla Firefox\\firefox.exe"}}
 {"id":"taskbar:Gemini","a":{"target":"C:\\Users\\amar\\AppData\\Local\\Google\\Gemini\\Gemini.exe"}}
-{"id":"taskbar:GenOffice","a":{"target":"C:\\Program Files\\GenOffice\\GenOffice.exe"}}
+{"id":"taskbar:GitHub Copilot","a":{"target":"C:\\Users\\amar\\AppData\\Local\\Programs\\GitHub Copilot\\github.exe"}}
 {"id":"taskbar:Google Chrome","a":{"arguments":"--source-shortcut-location=taskbar","target":"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"}}
-{"id":"taskbar:T3 Code (Beta)","a":{"target":"C:\\Users\\amar\\AppData\\Local\\Programs\\t3code\\T3 Code (Beta).exe"}}
+{"id":"taskbar:Goose","a":{"target":"C:\\Users\\amar\\AppData\\Local\\Programs\\Goose\\Goose.exe"}}
+{"id":"taskbar:MiniMax Code","a":{"target":"C:\\Users\\amar\\AppData\\Local\\Programs\\MiniMax Code\\MiniMax Code.exe"}}
+{"id":"taskbar:OBS Studio","a":{"target":"C:\\Program Files\\obs-studio\\bin\\64bit\\obs64.exe"}}
+{"id":"taskbar:OpenCode","a":{"target":"C:\\Users\\amar\\AppData\\Local\\Programs\\ai.opencode.desktop\\opencode-desktop.exe"}}
+{"id":"taskbar:OpenWork Cloud","a":{"target":"C:\\Users\\amar\\AppData\\Local\\Programs\\@openworkdesktop\\OpenWork Cloud.exe"}}
+{"id":"taskbar:neothesia","a":{"target":"Z:\\amar\\downloads\\neothesia.exe"}}

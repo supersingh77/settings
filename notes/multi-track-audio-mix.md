@@ -24,6 +24,7 @@ Use `bun run dev media align <file> --track <ref> --track <target>` to measure `
 - **Aligned offsets need the chain:** The raw correlation lag is not the offset that lands flush, because `atempo` and `atrim` shift the audio before it is summed. `media align` re-measures the target through the same chain and corrects the offset it reports, so prefer it over hand arithmetic. Both the offset and the leftover are anchored at the start of the file, because that is where the trim is applied.
 - **Limiter and summing:** Pulling all gains down by `X` dB on a mix sitting against the limiter reduces integrated loudness by less than `X` dB. Summing a continuous quiet bed lowers integrated loudness because the loudness gate keeps quieter blocks.
 - **Appending and cutting:** Mix segments with the same recipe before `dev media join` (which reports the AAC priming video-to-audio offset). Mix the full file before `dev media trim` so audio is encoded once and video stays bit-exact.
+- **Target for spoken content:** a talker who speaks softly lands below the target, so the balanced mix can measure quieter than the raw mic track. Plan a second mix at a platform target (−14 LUFS) when the video has to read louder, and let the limiter in the mix chain keep the true peak in bounds.
 
 ## Related
 

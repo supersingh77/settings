@@ -25,3 +25,9 @@ PXN SimRacing's app reports a newer version than its uninstall entry; trust the 
 ## Steam library on Z: is not registered
 
 `Z:\Games\SteamLibrary` holds manifests but is not registered in Steam's library folders, so Steam does not list those games until the folder is added. `V:` is the registered library.
+
+## A failed winget upgrade can take the shell with it
+
+The `powershell-upgrade` task upgrades PowerShell through winget. When that upgrade fails after the old build has already been removed — the installer reports that the account already exists and then aborts with a fatal MSI status — no `pwsh` is left on the machine, and agent commands fail with a shell-unavailable error even though the desktop itself is fine.
+
+The Store build of PowerShell 7 restores it: it lands under WindowsApps and puts `pwsh` on PATH. The winget diagnostic log under the DesktopAppInstaller `DiagOutputDir` shows the installer status that failed.

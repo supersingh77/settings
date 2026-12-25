@@ -34,6 +34,14 @@ bun run dev media mix "input.mkv" "output.mp4" --track 1=-3.8 --track 2=16.8 --o
 
 Measured on `2026-12-25 21-05-44.mkv`: −17.8 LUFS, −2.7 dBFS true peak, video bit-exact.
 
+Planning the same file at a louder target shifts both gains by the same amount and leaves the measured offset alone:
+
+```powershell
+bun run dev media mix "input.mkv" "output-loud.mp4" --track 1=1.3 --track 2=21.9 --offset 2=-49.4
+```
+
+Measured on `2026-12-25 21-05-44.mkv`: −13.9 LUFS, −2.6 dBFS true peak, video bit-exact.
+
 ## Single live mic
 
 When only one track carries audio, `dev media plan` suggests `dev media gain` (or `dev media normalize`). To force a mix container anyway, pair it with a silent track at `0`:
