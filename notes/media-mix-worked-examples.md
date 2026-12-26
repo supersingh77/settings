@@ -54,7 +54,15 @@ Measured on `2026-12-26 05-28-09.mkv`: −16.7 LUFS, −0.9 dBFS true peak, vide
 
 ## Single live mic
 
-When only one track carries audio, `dev media plan` suggests `dev media gain` (or `dev media normalize`). To force a mix container anyway, pair it with a silent track at `0`:
+When only one track carries audio, `dev media plan` suggests `dev media gain` (or `dev media normalize`). Level the one track and keep the picture:
+
+```powershell
+bun run dev media gain "input.mkv" 1 "output.mp4" --track 1
+```
+
+Measured on `2026-12-26 06-00-39.mkv`: −14.0 LUFS, −4.5 dBFS true peak, video bit-exact.
+
+To force a mix container anyway, pair it with a silent track at `0`:
 
 ```powershell
 bun run dev media mix "input.mkv" "output.mp4" --track 1=-1.7 --track 0=0
