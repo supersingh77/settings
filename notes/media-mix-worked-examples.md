@@ -42,6 +42,16 @@ bun run dev media mix "input.mkv" "output-loud.mp4" --track 1=1.3 --track 2=21.9
 
 Measured on `2026-12-25 21-05-44.mkv`: −13.9 LUFS, −2.6 dBFS true peak, video bit-exact.
 
+## Gameplay: game audio forward, commentary under
+
+A game session with little talking has the desktop track as its content and the mics as commentary, which is the opposite of what the planner assumes. Set the gains by hand: keep the game near its natural level and ride the mics underneath it.
+
+```powershell
+bun run dev media mix "input.mkv" "output.mp4" --track 0=-1.5 --track 1=1 --track 2=13.2 --offset 2=-28.8
+```
+
+Measured on `2026-12-26 05-28-09.mkv`: −16.7 LUFS, −0.9 dBFS true peak, video bit-exact.
+
 ## Single live mic
 
 When only one track carries audio, `dev media plan` suggests `dev media gain` (or `dev media normalize`). To force a mix container anyway, pair it with a silent track at `0`:
