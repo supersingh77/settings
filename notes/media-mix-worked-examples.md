@@ -75,3 +75,13 @@ To force a mix container anyway, pair it with a silent track at `0`:
 ```powershell
 bun run dev media mix "input.mkv" "output.mp4" --track 1=-1.7 --track 0=0
 ```
+
+## Gameplay with a third mic that only holds hiss
+
+The planner mixes every track it finds. When the third mic only carries its own noise floor and the exclamations already sit on the wired mic, leave that track out instead of boosting it:
+
+```powershell
+bun run dev media mix "input.mkv" "output.mp4" --track 0=-1.5 --track 1=1
+```
+
+Measured on `2026-12-26 08-00-41.mkv`: −18.4 LUFS, −3.0 dBFS true peak, video bit-exact.
