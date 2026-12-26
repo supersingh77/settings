@@ -52,6 +52,14 @@ bun run dev media mix "input.mkv" "output.mp4" --track 0=-1.5 --track 1=1 --trac
 
 Measured on `2026-12-26 05-28-09.mkv`: −16.7 LUFS, −0.9 dBFS true peak, video bit-exact.
 
+When the player talks over the game, the voice leads and the game sits under it, and the voice's own peaks cap how loud the mix can go:
+
+```powershell
+bun run dev media mix "input.mkv" "output.mp4" --track 0=7.5 --track 1=2.5
+```
+
+Measured on `2026-12-26 07-38-12.mkv`: −18.3 LUFS, −3.0 dBFS true peak, video bit-exact.
+
 ## Single live mic
 
 When only one track carries audio, `dev media plan` suggests `dev media gain` (or `dev media normalize`). Level the one track and keep the picture:
